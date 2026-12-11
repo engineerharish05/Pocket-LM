@@ -45,15 +45,15 @@ private data class ToolTile(
 )
 
 @Composable
-fun ToolsScreen(onOpenModels: () -> Unit) {
+fun ToolsScreen(onOpenModels: () -> Unit, onOpenCharacters: () -> Unit, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val tiles = listOf(
-        ToolTile("Characters", "Chat personas", Icons.Outlined.Face, Neo.Pink),
+        ToolTile("Characters", "Chat personas", Icons.Outlined.Face, Neo.Pink, onOpenCharacters),
         ToolTile("Audio Scribe", "Speech to text", Icons.Outlined.GraphicEq, Neo.Blue),
-        ToolTile("Prompt Lab", "Try one prompt", Icons.Outlined.Science, Neo.Yellow),
+        ToolTile("Prompt Lab", "Try one prompt", Icons.Outlined.Science, Neo.Yellow) { onOpen("promptlab") },
         ToolTile("Skills", "Wikipedia, maps", Icons.Outlined.Extension, Neo.Green),
         ToolTile("Phone actions", "Control your phone", Icons.Outlined.PhoneAndroid, Neo.Card),
-        ToolTile("Benchmark", "Test phone speed", Icons.Outlined.Speed, Neo.Card),
+        ToolTile("Benchmark", "Test phone speed", Icons.Outlined.Speed, Neo.Card) { onOpen("benchmark") },
         ToolTile("Get models", "Download & import", Icons.Outlined.Download, Neo.Yellow, onOpenModels),
         ToolTile("Garden game", "Labs mini-game", Icons.Outlined.LocalFlorist, Neo.Green),
     )

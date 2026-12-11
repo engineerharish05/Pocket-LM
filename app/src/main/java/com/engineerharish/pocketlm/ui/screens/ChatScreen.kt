@@ -97,12 +97,13 @@ private val SUGGESTIONS = listOf(
 )
 
 @Composable
-fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
+fun ChatScreen(onOpenModels: () -> Unit, onOpenCharacters: () -> Unit, vm: ChatViewModel = viewModel()) {
     val messages by vm.messages.collectAsStateWithLifecycle()
     val generating by vm.generating.collectAsStateWithLifecycle()
     val load by vm.loadState.collectAsStateWithLifecycle()
     val draft by vm.draft.collectAsStateWithLifecycle()
     val models by vm.models.collectAsStateWithLifecycle()
+    val character by vm.character.collectAsStateWithLifecycle()
     val pendingImage by vm.pendingImage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -135,9 +136,8 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
             onOpenMenu = vm::refreshModels,
             onManage = onOpenModels,
             onNew = vm::newChat,
-            onCharacter = {
-                Toast.makeText(context, "Characters are coming in the next update.", Toast.LENGTH_SHORT).show()
-            },
+            character = character,
+            onCharacter = onOpenCharacters,
         )
 
         if (messages.isEmpty()) {
@@ -216,6 +216,7 @@ private fun ChatHeader(
     onOpenMenu: () -> Unit,
     onManage: () -> Unit,
     onNew: () -> Unit,
+    character: com.engineerharish.pocketlm.data.Character?,
     onCharacter: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -235,11 +236,11 @@ private fun ChatHeader(
         Box(
             Modifier
                 .size(50.dp)
-                .neo(Neo.Pink, radius = 25.dp, shadow = 3.dp)
+                .neo(characterColor(character?.color ?: 0), radius = 25.dp, shadow = 3.dp)
                 .clickable(role = SemanticsRole.Button, onClick = onCharacter),
             contentAlignment = Alignment.Center,
         ) {
-            Text("AI", fontWeight = FontWeight.Black)
+            Text(character?.initials ?: "AI", fontWeight = FontWeight.Black)
         }
         Box(Modifier.weight(1f)) {
         Row(

@@ -82,6 +82,8 @@ class SettingsRepository(private val context: Context) {
         val WIFI_ONLY = booleanPreferencesKey("wifi_only_downloads")
         val DEFAULT_MODEL = stringPreferencesKey("default_model")
         val LAST_MODEL = stringPreferencesKey("last_model")
+        val CHARACTERS = stringPreferencesKey("characters")
+        val ACTIVE_CHARACTER = stringPreferencesKey("active_character")
         fun model(fileName: String) = stringPreferencesKey("model:$fileName")
     }
 
@@ -93,6 +95,13 @@ class SettingsRepository(private val context: Context) {
             defaultModel = p[Keys.DEFAULT_MODEL]?.takeIf { it.isNotBlank() },
             lastModel = p[Keys.LAST_MODEL]?.takeIf { it.isNotBlank() },
         )
+    }
+
+    val characters: Flow<List<Character>> = context.dataStore.data.map { charactersFromJson(it[Keys.CHARACTERS]) }
+    val activeCharacterId: Flow<String?> = context.dataStore.data.map { it[Keys.ACTIVE_CHARACTER]?.takeIf { s -> s.isNotBlank() } }
+
+    suspend fun saveCharacters(list: List<Character>) {
+        context.dataStore.edit { it[Keys.CHARACTERS] = charactersToJson(list) }
     }
 
     suspend fun <T> set(key: Preferences.Key<T>, value: T) {

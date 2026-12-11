@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.engineerharish.pocketlm.container
 import com.engineerharish.pocketlm.data.AppSettings
 import com.engineerharish.pocketlm.data.CatalogModel
+import com.engineerharish.pocketlm.data.Character
 import com.engineerharish.pocketlm.data.LoadState
 import com.engineerharish.pocketlm.data.LocalModel
 import com.engineerharish.pocketlm.data.ModelSettings
@@ -49,6 +50,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     val loadState: StateFlow<LoadState> = c.session.state
     val models: StateFlow<List<LocalModel>> = c.models.models
+    val character: StateFlow<Character?> = kotlinx.coroutines.flow.combine(c.settings.characters, c.settings.activeCharacterId) { list, id ->
+        list.firstOrNull { it.id == id }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _messages = MutableStateFlow<List<UiMessage>>(emptyList())
     val messages: StateFlow<List<UiMessage>> = _messages.asStateFlow()
@@ -125,6 +129,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         stop()
         c.speaker.stop()
         _messages.value = emptyList()
+        character.value?.greeting?.takeIf { it.isNotBlank() }?.let {
+            _messages.value = listOf(UiMessage(nextId++, Role.Assistant, it))
+        }
         _pendingImage.value = null
     }
 
@@ -149,7 +156,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             val ready = ensureModel() ?: return@launch
             val ms = c.settings.modelSettings(ready.model.fileName).first()
-            val turns = buildTurns(ms, ready.model)
+            val turns = buildTurns(ms.copy(systemPrompt = character.value?.instructions ?: ms.systemPrompt), ready.model)
             val id = nextId++
             _messages.update { it + UiMessage(id, Role.Assistant, "", streaming = true) }
             _generating.value = true
@@ -226,6 +233,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val last = picked.removeLast()
             picked.addLast(last.copy(content = last.content + " /no_think"))
         }
+        while (picked.firstOrNull()?.role == "assistant") picked.removeFirst()  // a greeting alone can't start the prompt
         return buildList {
             if (ms.systemPrompt.isNotBlank()) add(ChatTurn("system", ms.systemPrompt))
             addAll(picked)
@@ -255,6 +263,49 @@ class ModelsViewModel(app: Application) : AndroidViewModel(app) {
                 delay(if (c.models.downloads.value.any { !it.failed }) 1_000 else 5_000)
             }
         }
+    }
+
+    // ---- Hugging Face search
+    val hfResults = MutableStateFlow<List<com.engineerharish.pocketlm.data.HfModel>>(emptyList())
+    val hfFiles = MutableStateFlow<Pair<String, List<com.engineerharish.pocketlm.data.HfFile>>?>(null)
+    val hfBusy = MutableStateFlow(false)
+
+    private suspend fun online(): Boolean {
+        if (c.settings.app.first().offlineOnly) {
+            _notices.tryEmit("Offline only is on. Turn it off in Settings to search or download.")
+            return false
+        }
+        return true
+    }
+
+    fun searchHf(query: String) {
+        if (query.isBlank()) return
+        viewModelScope.launch {
+            if (!online()) return@launch
+            hfBusy.value = true
+            hfFiles.value = null
+            com.engineerharish.pocketlm.data.HuggingFace.search(query)
+                .onSuccess { hfResults.value = it; if (it.isEmpty()) _notices.tryEmit("Nothing found.") }
+                .onFailure { _notices.tryEmit("Couldn't reach Hugging Face. Check your internet.") }
+            hfBusy.value = false
+        }
+    }
+
+    fun openHfRepo(repo: String) {
+        viewModelScope.launch {
+            if (!online()) return@launch
+            hfBusy.value = true
+            com.engineerharish.pocketlm.data.HuggingFace.files(repo)
+                .onSuccess { hfFiles.value = repo to it; if (it.isEmpty()) _notices.tryEmit("No GGUF files in that repo.") }
+                .onFailure { _notices.tryEmit("Couldn't load that model's files.") }
+            hfBusy.value = false
+        }
+    }
+
+    fun closeHfRepo() { hfFiles.value = null }
+
+    fun downloadHf(repo: String, file: com.engineerharish.pocketlm.data.HfFile) {
+        download(CatalogModel(repo + file.name, file.name, repo.substringBefore('/'), repo, file.name, file.sizeBytes, ""))
     }
 
     fun download(model: CatalogModel) {
@@ -349,6 +400,108 @@ class ModelConfigViewModel(app: Application, handle: SavedStateHandle) : Android
             c.models.delete(m)
             c.settings.clearModelSettings(fileName)
             onDone()
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Benchmark and Prompt Lab
+
+data class BenchResult(val model: String, val tokensPerSecond: Double)
+
+class LabViewModel(app: Application) : AndroidViewModel(app) {
+    private val c = app.container
+    val loadState = c.session.state
+    val models = c.models.models
+
+    // Prompt Lab
+    val output = MutableStateFlow("")
+    val running = MutableStateFlow(false)
+    // Benchmark
+    val results = MutableStateFlow<List<BenchResult>>(emptyList())
+    val notice = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    private var job: Job? = null
+
+    init { viewModelScope.launch { c.models.refresh() } }
+
+    private suspend fun ensure(): LoadState.Ready? {
+        (c.session.state.value as? LoadState.Ready)?.let { return it }
+        val s = c.settings.app.first()
+        val pick = listOfNotNull(s.defaultModel, s.lastModel).firstNotNullOfOrNull { c.models.find(it) }
+            ?: c.models.models.value.firstOrNull()
+        if (pick == null) { notice.tryEmit("Download a model first (Models tab)."); return null }
+        if (!c.session.load(pick)) { notice.tryEmit("Couldn't load ${pick.displayName}."); return null }
+        return c.session.state.value as? LoadState.Ready
+    }
+
+    fun runLab(instruction: String, text: String, temperature: Float, maxTokens: Int) {
+        if (running.value || text.isBlank()) return
+        job = viewModelScope.launch {
+            val ready = ensure() ?: return@launch
+            running.value = true
+            output.value = ""
+            val sb = StringBuilder()
+            val params = ready.model.let { c.settings.modelSettings(it.fileName).first() }.sampling().copy(temperature = temperature, maxTokens = maxTokens)
+            try {
+                c.engine.generate(listOf(ChatTurn("user", "$instruction\n\n$text")), params).collect { ev ->
+                    when (ev) {
+                        is GenEvent.Token -> { sb.append(ev.text); output.value = splitThinking(sb.toString()).answer }
+                        is GenEvent.Error -> output.value = ev.message
+                        else -> {}
+                    }
+                }
+            } finally { running.value = false }
+        }
+    }
+
+    fun stopLab() { c.engine.stop(); job?.cancel() }
+
+    fun runBenchmark() {
+        if (running.value) return
+        job = viewModelScope.launch {
+            val ready = ensure() ?: return@launch
+            running.value = true
+            var tps = 0.0
+            try {
+                val params = com.engineerharish.pocketlm.engine.SamplingParams(0f, 0.9f, 40, 1.0f, 96)
+                c.engine.generate(listOf(ChatTurn("user", "Write a short paragraph about how a transistor works.")), params).collect { ev ->
+                    if (ev is GenEvent.Done) tps = ev.tokensPerSecond
+                    if (ev is GenEvent.Error) notice.tryEmit(ev.message)
+                }
+            } finally { running.value = false }
+            if (tps > 0) results.update { list -> list.filter { it.model != ready.model.displayName } + BenchResult(ready.model.displayName, tps) }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Characters
+
+class CharactersViewModel(app: Application) : AndroidViewModel(app) {
+    private val c = app.container
+    val characters = c.settings.characters.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val activeId = c.settings.activeCharacterId.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun use(id: String?) {
+        viewModelScope.launch { c.settings.set(SettingsRepository.Keys.ACTIVE_CHARACTER, id ?: "") }
+    }
+
+    fun addFromStore(ch: Character) {
+        viewModelScope.launch {
+            val list = characters.value
+            if (list.none { it.id == ch.id }) c.settings.saveCharacters(list + ch)
+        }
+    }
+
+    fun save(ch: Character) {
+        viewModelScope.launch {
+            val list = characters.value
+            c.settings.saveCharacters(if (list.any { it.id == ch.id }) list.map { if (it.id == ch.id) ch else it } else list + ch)
+        }
+    }
+
+    fun delete(id: String) {
+        viewModelScope.launch {
+            c.settings.saveCharacters(characters.value.filter { it.id != id })
+            if (activeId.value == id) c.settings.set(SettingsRepository.Keys.ACTIVE_CHARACTER, "")
         }
     }
 }

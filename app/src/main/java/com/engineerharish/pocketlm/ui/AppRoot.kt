@@ -45,7 +45,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.engineerharish.pocketlm.ui.screens.BenchmarkScreen
+import com.engineerharish.pocketlm.ui.screens.PromptLabScreen
 import com.engineerharish.pocketlm.ui.screens.ChatScreen
+import com.engineerharish.pocketlm.ui.screens.CharactersScreen
 import com.engineerharish.pocketlm.ui.screens.ModelDetailScreen
 import com.engineerharish.pocketlm.ui.screens.ModelSettingsScreen
 import com.engineerharish.pocketlm.ui.screens.ModelsScreen
@@ -58,6 +61,9 @@ object Routes {
     const val TOOLS = "tools"
     const val MODELS = "models"
     const val SETTINGS = "settings"
+    const val CHARACTERS = "characters"
+    const val PROMPT_LAB = "promptlab"
+    const val BENCHMARK = "benchmark"
     const val MODEL = "model/{name}"
     const val MODEL_SETTINGS = "model/{name}/settings"
     fun model(fileName: String) = "model/${Uri.encode(fileName)}"
@@ -90,6 +96,8 @@ fun AppRoot() {
     val currentTab = when {
         route == null -> Routes.CHAT
         route.startsWith("model") -> Routes.MODELS
+        route == Routes.CHARACTERS -> Routes.CHAT
+        route == Routes.PROMPT_LAB || route == Routes.BENCHMARK -> Routes.TOOLS
         else -> route
     }
     val nameArg = listOf(navArgument("name") { type = NavType.StringType })
@@ -102,14 +110,19 @@ fun AppRoot() {
     ) {
         NavHost(nav, startDestination = Routes.CHAT, modifier = Modifier.weight(1f)) {
             composable(Routes.CHAT) {
-                ChatScreen(onOpenModels = { nav.openTab(Routes.MODELS) })
+                ChatScreen(onOpenModels = { nav.openTab(Routes.MODELS) }, onOpenCharacters = { nav.navigate(Routes.CHARACTERS) })
             }
             composable(Routes.TOOLS) {
-                ToolsScreen(onOpenModels = { nav.openTab(Routes.MODELS) })
+                ToolsScreen(onOpenModels = { nav.openTab(Routes.MODELS) }, onOpenCharacters = { nav.navigate(Routes.CHARACTERS) }, onOpen = { nav.navigate(it) })
             }
             composable(Routes.MODELS) {
                 ModelsScreen(onOpenModel = { nav.navigate(Routes.model(it)) })
             }
+            composable(Routes.CHARACTERS) {
+                CharactersScreen(onBack = { nav.popBackStack() }, onUsed = { nav.popBackStack() })
+            }
+            composable(Routes.PROMPT_LAB) { PromptLabScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.BENCHMARK) { BenchmarkScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.SETTINGS) {
                 SettingsScreen(onOpenModels = { nav.openTab(Routes.MODELS) })
             }

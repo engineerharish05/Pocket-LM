@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +47,7 @@ import com.engineerharish.pocketlm.ui.components.NeoButton
 import com.engineerharish.pocketlm.ui.components.NeoCard
 import com.engineerharish.pocketlm.ui.components.NeoProgress
 import com.engineerharish.pocketlm.ui.components.NeoSegmented
+import com.engineerharish.pocketlm.ui.components.NeoTextField
 import com.engineerharish.pocketlm.ui.components.NeoTopBar
 import com.engineerharish.pocketlm.ui.components.SectionLabel
 import com.engineerharish.pocketlm.ui.theme.Neo
@@ -63,6 +65,10 @@ fun ModelsScreen(onOpenModel: (String) -> Unit, vm: ModelsViewModel = viewModel(
     val load by vm.loadState.collectAsStateWithLifecycle()
     val importing by vm.importing.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val hfResults by vm.hfResults.collectAsStateWithLifecycle()
+    val hfFiles by vm.hfFiles.collectAsStateWithLifecycle()
+    val hfBusy by vm.hfBusy.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -140,13 +146,38 @@ fun ModelsScreen(onOpenModel: (String) -> Unit, vm: ModelsViewModel = viewModel(
                     CatalogCard(cm, fitFor(cm.totalBytes, vm.ramBytes), state, onDownload = { vm.download(cm) })
                 }
                 item {
-                    NeoCard(Modifier.fillMaxWidth(), color = Neo.Line) {
-                        Text("Search Hugging Face", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Search every GGUF model on Hugging Face. Coming in the next update.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Neo.InkSoft,
-                        )
+                    SectionLabel("Search Hugging Face")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NeoTextField(query, { query = it }, "e.g. qwen, llama, gemma", Modifier.weight(1f), maxLines = 1)
+                        NeoButton(if (hfBusy) "…" else "Search", onClick = { vm.searchHf(query) }, small = true, enabled = !hfBusy)
+                    }
+                }
+                val opened = hfFiles
+                if (opened != null) {
+                    item {
+                        NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) {
+                            Text(opened.first, style = MaterialTheme.typography.titleMedium)
+                            Text("Pick a file. Q4_K_M is a good balance of size and quality.", style = MaterialTheme.typography.bodyMedium)
+                            NeoButton("Back to results", onClick = vm::closeHfRepo, small = true, color = Neo.Card, modifier = Modifier.padding(top = 8.dp))
+                        }
+                    }
+                    items(opened.second, key = { "f" + it.name }) { f ->
+                        val fit = fitFor(f.sizeBytes, vm.ramBytes)
+                        NeoCard(Modifier.fillMaxWidth()) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(f.name.removeSuffix(".gguf"), style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.weight(1f))
+                                NeoBadge(fit.label, fit.color())
+                            }
+                            Text(formatBytes(f.sizeBytes), style = MaterialTheme.typography.labelSmall, color = Neo.InkSoft)
+                            NeoButton("Download", onClick = { vm.downloadHf(opened.first, f) }, small = true, icon = Icons.Outlined.Download, modifier = Modifier.padding(top = 6.dp))
+                        }
+                    }
+                } else {
+                    items(hfResults, key = { "r" + it.id }) { r ->
+                        NeoCard(Modifier.fillMaxWidth(), onClick = { vm.openHfRepo(r.id) }) {
+                            Text(r.id, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                            Text("${r.downloads} downloads · ${r.likes} likes", style = MaterialTheme.typography.labelSmall, color = Neo.InkSoft)
+                        }
                     }
                 }
             }
