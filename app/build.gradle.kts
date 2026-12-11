@@ -5,12 +5,12 @@ plugins {
 }
 
 android {
-    namespace = "com.engineerharish.openpocket"
+    namespace = "com.engineerharish.pocketlm"
     compileSdk = 35
     ndkVersion = "27.2.12479018"
 
     defaultConfig {
-        applicationId = "com.engineerharish.openpocket"
+        applicationId = "com.engineerharish.pocketlm"
         minSdk = 28
         targetSdk = 35
         versionCode = 1

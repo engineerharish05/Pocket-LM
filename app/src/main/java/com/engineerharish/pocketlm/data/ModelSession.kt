@@ -1,6 +1,6 @@
-package com.engineerharish.openpocket.data
+package com.engineerharish.pocketlm.data
 
-import com.engineerharish.openpocket.engine.LlamaEngine
+import com.engineerharish.pocketlm.engine.LlamaEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

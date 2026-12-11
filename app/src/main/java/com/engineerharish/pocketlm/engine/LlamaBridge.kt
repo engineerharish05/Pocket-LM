@@ -1,9 +1,9 @@
-package com.engineerharish.openpocket.engine
+package com.engineerharish.pocketlm.engine
 
 /** Thin JNI wrapper around llama.cpp. Use [LlamaEngine] instead of calling this directly. */
 object LlamaBridge {
     init {
-        System.loadLibrary("openpocket")
+        System.loadLibrary("pocketlm")
     }
 
     const val ERR_TOKENIZE = -2

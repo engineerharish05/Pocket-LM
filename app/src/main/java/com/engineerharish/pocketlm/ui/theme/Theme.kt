@@ -1,4 +1,4 @@
-package com.engineerharish.openpocket.ui.theme
+package com.engineerharish.pocketlm.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -45,7 +45,7 @@ private val AppTypography = Typography(
 )
 
 @Composable
-fun OpenPocketTheme(content: @Composable () -> Unit) {
+fun PocketLmTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
             primary = Neo.Ink,

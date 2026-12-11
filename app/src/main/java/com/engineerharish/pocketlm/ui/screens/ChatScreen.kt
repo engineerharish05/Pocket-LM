@@ -1,4 +1,4 @@
-package com.engineerharish.openpocket.ui.screens
+package com.engineerharish.pocketlm.ui.screens
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -71,16 +71,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.engineerharish.openpocket.data.LoadState
-import com.engineerharish.openpocket.ui.ChatViewModel
-import com.engineerharish.openpocket.ui.Role
-import com.engineerharish.openpocket.ui.UiMessage
-import com.engineerharish.openpocket.ui.components.NeoButton
-import com.engineerharish.openpocket.ui.components.NeoCard
-import com.engineerharish.openpocket.ui.components.NeoIconButton
-import com.engineerharish.openpocket.ui.components.neo
-import com.engineerharish.openpocket.ui.splitThinking
-import com.engineerharish.openpocket.ui.theme.Neo
+import com.engineerharish.pocketlm.data.LoadState
+import com.engineerharish.pocketlm.ui.ChatViewModel
+import com.engineerharish.pocketlm.ui.Role
+import com.engineerharish.pocketlm.ui.UiMessage
+import com.engineerharish.pocketlm.ui.components.NeoButton
+import com.engineerharish.pocketlm.ui.components.NeoCard
+import com.engineerharish.pocketlm.ui.components.NeoIconButton
+import com.engineerharish.pocketlm.ui.components.neo
+import com.engineerharish.pocketlm.ui.splitThinking
+import com.engineerharish.pocketlm.ui.theme.Neo
 
 private val SUGGESTIONS = listOf(
     "Explain how a 555 timer works",

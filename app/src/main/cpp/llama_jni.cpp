@@ -12,7 +12,7 @@
 
 #include "llama.h"
 
-#define TAG "OpenPocket"
+#define TAG "PocketLM"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 
@@ -79,7 +79,7 @@ size_t utf8_complete_len(const std::string &s) {
 extern "C" {
 
 JNIEXPORT jlong JNICALL
-Java_com_engineerharish_openpocket_engine_LlamaBridge_nativeLoad(
+Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeLoad(
         JNIEnv *env, jobject, jstring jpath, jint n_ctx, jint n_threads, jint n_gpu_layers) {
     std::call_once(g_backend_once, [] {
         llama_log_set(log_callback, nullptr);
@@ -120,7 +120,7 @@ Java_com_engineerharish_openpocket_engine_LlamaBridge_nativeLoad(
 }
 
 JNIEXPORT void JNICALL
-Java_com_engineerharish_openpocket_engine_LlamaBridge_nativeFree(JNIEnv *, jobject, jlong handle) {
+Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeFree(JNIEnv *, jobject, jlong handle) {
     Session *s = from_handle(handle);
     if (!s) return;
     if (s->ctx) llama_free(s->ctx);
@@ -129,7 +129,7 @@ Java_com_engineerharish_openpocket_engine_LlamaBridge_nativeFree(JNIEnv *, jobje
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_com_engineerharish_openpocket_engine_LlamaBridge_nativeDescribe(JNIEnv *env, jobject, jlong handle) {
+Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeDescribe(JNIEnv *env, jobject, jlong handle) {
     Session *s = from_handle(handle);
     if (!s) return nullptr;
     char desc[256];
@@ -143,7 +143,7 @@ Java_com_engineerharish_openpocket_engine_LlamaBridge_nativeDescribe(JNIEnv *env
 // Turns a list of (role, content) messages into the prompt text the model expects,
 // using the chat template stored inside the GGUF file.
 JNIEXPORT jbyteArray JNICALL
-Java_com_engineerharish_openpocket_engine_LlamaBridge_nativeFormatChat(
+Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeFormatChat(
         JNIEnv *env, jobject, jlong handle, jobjectArray jroles, jobjectArray jcontents) {
     Session *s = from_handle(handle);
     if (!s) return nullptr;
@@ -188,7 +188,7 @@ Java_com_engineerharish_openpocket_engine_LlamaBridge_nativeFormatChat(
 // complete piece of UTF-8 text; if it returns false, generation stops.
 // Returns the number of generated tokens, or a negative error code.
 JNIEXPORT jint JNICALL
-Java_com_engineerharish_openpocket_engine_LlamaBridge_nativeGenerate(
+Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeGenerate(
         JNIEnv *env, jobject, jlong handle, jbyteArray jprompt,
         jfloat temperature, jfloat top_p, jint top_k, jfloat repeat_penalty,
         jint max_tokens, jint seed, jobject callback) {

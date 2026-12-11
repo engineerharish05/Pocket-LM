@@ -1,4 +1,4 @@
-package com.engineerharish.openpocket.ui.screens
+package com.engineerharish.pocketlm.ui.screens
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,23 +32,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.engineerharish.openpocket.data.CATALOG
-import com.engineerharish.openpocket.data.CatalogModel
-import com.engineerharish.openpocket.data.DownloadInfo
-import com.engineerharish.openpocket.data.Fit
-import com.engineerharish.openpocket.data.LoadState
-import com.engineerharish.openpocket.data.LocalModel
-import com.engineerharish.openpocket.data.fitFor
-import com.engineerharish.openpocket.data.formatBytes
-import com.engineerharish.openpocket.ui.ModelsViewModel
-import com.engineerharish.openpocket.ui.components.NeoBadge
-import com.engineerharish.openpocket.ui.components.NeoButton
-import com.engineerharish.openpocket.ui.components.NeoCard
-import com.engineerharish.openpocket.ui.components.NeoProgress
-import com.engineerharish.openpocket.ui.components.NeoSegmented
-import com.engineerharish.openpocket.ui.components.NeoTopBar
-import com.engineerharish.openpocket.ui.components.SectionLabel
-import com.engineerharish.openpocket.ui.theme.Neo
+import com.engineerharish.pocketlm.data.CATALOG
+import com.engineerharish.pocketlm.data.CatalogModel
+import com.engineerharish.pocketlm.data.DownloadInfo
+import com.engineerharish.pocketlm.data.Fit
+import com.engineerharish.pocketlm.data.LoadState
+import com.engineerharish.pocketlm.data.LocalModel
+import com.engineerharish.pocketlm.data.fitFor
+import com.engineerharish.pocketlm.data.formatBytes
+import com.engineerharish.pocketlm.ui.ModelsViewModel
+import com.engineerharish.pocketlm.ui.components.NeoBadge
+import com.engineerharish.pocketlm.ui.components.NeoButton
+import com.engineerharish.pocketlm.ui.components.NeoCard
+import com.engineerharish.pocketlm.ui.components.NeoProgress
+import com.engineerharish.pocketlm.ui.components.NeoSegmented
+import com.engineerharish.pocketlm.ui.components.NeoTopBar
+import com.engineerharish.pocketlm.ui.components.SectionLabel
+import com.engineerharish.pocketlm.ui.theme.Neo
 
 fun Fit.color(): Color = when (this) {
     Fit.Good -> Neo.Green

@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OpenPocket"
+rootProject.name = "Pocket-LM"
 include(":app")

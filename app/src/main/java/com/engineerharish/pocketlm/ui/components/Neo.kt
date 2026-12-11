@@ -1,4 +1,4 @@
-package com.engineerharish.openpocket.ui.components
+package com.engineerharish.pocketlm.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,7 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.engineerharish.openpocket.ui.theme.Neo
+import com.engineerharish.pocketlm.ui.theme.Neo
 
 /**
  * The neubrutalist look: thick ink border + hard offset shadow.

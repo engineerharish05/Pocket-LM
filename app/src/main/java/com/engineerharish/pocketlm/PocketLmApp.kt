@@ -1,14 +1,14 @@
-package com.engineerharish.openpocket
+package com.engineerharish.pocketlm
 
 import android.app.Application
 import android.content.Context
-import com.engineerharish.openpocket.data.ModelRepository
-import com.engineerharish.openpocket.data.ModelSession
-import com.engineerharish.openpocket.data.SettingsRepository
-import com.engineerharish.openpocket.data.Speaker
-import com.engineerharish.openpocket.engine.LlamaEngine
+import com.engineerharish.pocketlm.data.ModelRepository
+import com.engineerharish.pocketlm.data.ModelSession
+import com.engineerharish.pocketlm.data.SettingsRepository
+import com.engineerharish.pocketlm.data.Speaker
+import com.engineerharish.pocketlm.engine.LlamaEngine
 
-class OpenPocketApp : Application() {
+class PocketLmApp : Application() {
     lateinit var container: AppContainer
         private set
 
@@ -27,4 +27,4 @@ class AppContainer(context: Context) {
     val speaker = Speaker(context)
 }
 
-val Application.container: AppContainer get() = (this as OpenPocketApp).container
+val Application.container: AppContainer get() = (this as PocketLmApp).container

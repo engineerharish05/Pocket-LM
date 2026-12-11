@@ -1,4 +1,4 @@
-package com.engineerharish.openpocket.ui
+package com.engineerharish.pocketlm.ui
 
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -45,13 +45,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.engineerharish.openpocket.ui.screens.ChatScreen
-import com.engineerharish.openpocket.ui.screens.ModelDetailScreen
-import com.engineerharish.openpocket.ui.screens.ModelSettingsScreen
-import com.engineerharish.openpocket.ui.screens.ModelsScreen
-import com.engineerharish.openpocket.ui.screens.SettingsScreen
-import com.engineerharish.openpocket.ui.screens.ToolsScreen
-import com.engineerharish.openpocket.ui.theme.Neo
+import com.engineerharish.pocketlm.ui.screens.ChatScreen
+import com.engineerharish.pocketlm.ui.screens.ModelDetailScreen
+import com.engineerharish.pocketlm.ui.screens.ModelSettingsScreen
+import com.engineerharish.pocketlm.ui.screens.ModelsScreen
+import com.engineerharish.pocketlm.ui.screens.SettingsScreen
+import com.engineerharish.pocketlm.ui.screens.ToolsScreen
+import com.engineerharish.pocketlm.ui.theme.Neo
 
 object Routes {
     const val CHAT = "chat"

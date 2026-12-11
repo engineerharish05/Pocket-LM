@@ -1,4 +1,4 @@
-package com.engineerharish.openpocket.data
+package com.engineerharish.pocketlm.data
 
 import android.content.Context
 import android.speech.tts.TextToSpeech

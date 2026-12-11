@@ -1,4 +1,4 @@
-# OpenPocket
+# Pocket LM
 
 Run open-source AI models on your Android phone, fully offline, with a simple neubrutalist UI.
 

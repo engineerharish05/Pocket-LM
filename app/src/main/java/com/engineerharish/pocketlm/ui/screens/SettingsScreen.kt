@@ -1,4 +1,4 @@
-package com.engineerharish.openpocket.ui.screens
+package com.engineerharish.pocketlm.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,16 +28,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.engineerharish.openpocket.BuildConfig
-import com.engineerharish.openpocket.data.formatBytes
-import com.engineerharish.openpocket.ui.SettingsViewModel
-import com.engineerharish.openpocket.ui.components.NeoButton
-import com.engineerharish.openpocket.ui.components.NeoCard
-import com.engineerharish.openpocket.ui.components.NeoDivider
-import com.engineerharish.openpocket.ui.components.NeoToggleRow
-import com.engineerharish.openpocket.ui.components.NeoTopBar
-import com.engineerharish.openpocket.ui.components.SectionLabel
-import com.engineerharish.openpocket.ui.theme.Neo
+import com.engineerharish.pocketlm.BuildConfig
+import com.engineerharish.pocketlm.data.formatBytes
+import com.engineerharish.pocketlm.ui.SettingsViewModel
+import com.engineerharish.pocketlm.ui.components.NeoButton
+import com.engineerharish.pocketlm.ui.components.NeoCard
+import com.engineerharish.pocketlm.ui.components.NeoDivider
+import com.engineerharish.pocketlm.ui.components.NeoToggleRow
+import com.engineerharish.pocketlm.ui.components.NeoTopBar
+import com.engineerharish.pocketlm.ui.components.SectionLabel
+import com.engineerharish.pocketlm.ui.theme.Neo
 
 @Composable
 fun SettingsScreen(onOpenModels: () -> Unit, vm: SettingsViewModel = viewModel()) {
@@ -121,7 +121,7 @@ fun SettingsScreen(onOpenModels: () -> Unit, vm: SettingsViewModel = viewModel()
 
             SectionLabel("About")
             NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) {
-                Text("OpenPocket ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
+                Text("Pocket LM ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Runs open models on your phone with llama.cpp. Your chats never leave the device.",
                     style = MaterialTheme.typography.bodyMedium,

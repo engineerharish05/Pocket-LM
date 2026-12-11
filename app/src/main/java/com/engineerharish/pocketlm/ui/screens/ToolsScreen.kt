@@ -1,4 +1,4 @@
-package com.engineerharish.openpocket.ui.screens
+package com.engineerharish.pocketlm.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -31,10 +31,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.engineerharish.openpocket.ui.components.NeoBadge
-import com.engineerharish.openpocket.ui.components.NeoCard
-import com.engineerharish.openpocket.ui.components.NeoTopBar
-import com.engineerharish.openpocket.ui.theme.Neo
+import com.engineerharish.pocketlm.ui.components.NeoBadge
+import com.engineerharish.pocketlm.ui.components.NeoCard
+import com.engineerharish.pocketlm.ui.components.NeoTopBar
+import com.engineerharish.pocketlm.ui.theme.Neo
 
 private data class ToolTile(
     val title: String,

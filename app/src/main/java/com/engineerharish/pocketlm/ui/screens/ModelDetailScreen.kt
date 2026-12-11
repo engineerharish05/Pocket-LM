@@ -1,4 +1,4 @@
-package com.engineerharish.openpocket.ui.screens
+package com.engineerharish.pocketlm.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -30,19 +30,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.engineerharish.openpocket.data.LoadState
-import com.engineerharish.openpocket.data.ModelSettings
-import com.engineerharish.openpocket.data.estimateRamBytes
-import com.engineerharish.openpocket.data.fitFor
-import com.engineerharish.openpocket.data.formatBytes
-import com.engineerharish.openpocket.ui.ModelConfigViewModel
-import com.engineerharish.openpocket.ui.components.NeoButton
-import com.engineerharish.openpocket.ui.components.NeoCard
-import com.engineerharish.openpocket.ui.components.NeoSegmented
-import com.engineerharish.openpocket.ui.components.NeoToggleRow
-import com.engineerharish.openpocket.ui.components.NeoTopBar
-import com.engineerharish.openpocket.ui.components.SectionLabel
-import com.engineerharish.openpocket.ui.theme.Neo
+import com.engineerharish.pocketlm.data.LoadState
+import com.engineerharish.pocketlm.data.ModelSettings
+import com.engineerharish.pocketlm.data.estimateRamBytes
+import com.engineerharish.pocketlm.data.fitFor
+import com.engineerharish.pocketlm.data.formatBytes
+import com.engineerharish.pocketlm.ui.ModelConfigViewModel
+import com.engineerharish.pocketlm.ui.components.NeoButton
+import com.engineerharish.pocketlm.ui.components.NeoCard
+import com.engineerharish.pocketlm.ui.components.NeoSegmented
+import com.engineerharish.pocketlm.ui.components.NeoToggleRow
+import com.engineerharish.pocketlm.ui.components.NeoTopBar
+import com.engineerharish.pocketlm.ui.components.SectionLabel
+import com.engineerharish.pocketlm.ui.theme.Neo
 
 @Composable
 fun ModelDetailScreen(

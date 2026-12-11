@@ -1,6 +1,6 @@
 # The native library calls these by name through JNI. Do not rename them.
--keep class com.engineerharish.openpocket.engine.LlamaBridge { *; }
--keep interface com.engineerharish.openpocket.engine.LlamaBridge$TokenCallback { *; }
+-keep class com.engineerharish.pocketlm.engine.LlamaBridge { *; }
+-keep interface com.engineerharish.pocketlm.engine.LlamaBridge$TokenCallback { *; }
 -keepclasseswithmembernames class * {
     native <methods>;
 }

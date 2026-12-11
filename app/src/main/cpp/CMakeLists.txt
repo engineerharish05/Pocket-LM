@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(openpocket C CXX)
+project(pocketlm C CXX)
 
 include(FetchContent)
 
@@ -31,5 +31,5 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(llama)
 
-add_library(openpocket SHARED llama_jni.cpp)
-target_link_libraries(openpocket PRIVATE llama android log)
+add_library(pocketlm SHARED llama_jni.cpp)
+target_link_libraries(pocketlm PRIVATE llama android log)

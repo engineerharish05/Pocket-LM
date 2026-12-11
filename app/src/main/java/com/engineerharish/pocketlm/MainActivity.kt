@@ -1,4 +1,4 @@
-package com.engineerharish.openpocket
+package com.engineerharish.pocketlm
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -6,9 +6,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.graphics.toArgb
-import com.engineerharish.openpocket.ui.AppRoot
-import com.engineerharish.openpocket.ui.theme.Neo
-import com.engineerharish.openpocket.ui.theme.OpenPocketTheme
+import com.engineerharish.pocketlm.ui.AppRoot
+import com.engineerharish.pocketlm.ui.theme.Neo
+import com.engineerharish.pocketlm.ui.theme.PocketLmTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bar, navigationBarStyle = bar)
         super.onCreate(savedInstanceState)
         setContent {
-            OpenPocketTheme {
+            PocketLmTheme {
                 AppRoot()
             }
         }
