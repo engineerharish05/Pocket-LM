@@ -20,6 +20,7 @@ object LlamaBridge {
 
     external fun nativeLoad(path: String, nCtx: Int, nThreads: Int, nGpuLayers: Int): Long
     external fun nativeLoadVision(handle: Long, mmprojPath: String, nThreads: Int): Boolean
+    external fun nativeAddLora(handle: Long, path: String, scale: Float): Boolean
     external fun nativeFree(handle: Long)
     external fun nativeDescribe(handle: Long): ByteArray?
     external fun nativeFormatChat(handle: Long, roles: Array<String>, contents: Array<ByteArray>): ByteArray?

@@ -135,9 +135,28 @@ class ModelRepository(private val context: Context) {
         }
     }
 
+    fun loraDir(model: LocalModel): File = File(dir, "lora/" + model.fileName).apply { mkdirs() }
+
+    /** Copies a LoRA fine-tune file (.gguf) the user picked and returns its name. */
+    suspend fun importLora(model: LocalModel, uri: Uri): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val name = displayName(uri) ?: "adapter-${System.currentTimeMillis()}.gguf"
+            require(name.endsWith(".gguf", true)) { "Please pick a LoRA .gguf file." }
+            val target = File(loraDir(model), name)
+            val input = context.contentResolver.openInputStream(uri) ?: error("Couldn't open that file.")
+            input.use { inp ->
+                val magic = ByteArray(4)
+                require(inp.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF") { "That file isn't a GGUF file." }
+                target.outputStream().use { out -> out.write(magic); inp.copyTo(out, 1 shl 20) }
+            }
+            name
+        }
+    }
+
     suspend fun delete(model: LocalModel) = withContext(Dispatchers.IO) {
         model.file.delete()
         model.mmproj?.delete()
+        File(dir, "lora/" + model.fileName).deleteRecursively()
         refresh()
     }
 

@@ -1,6 +1,7 @@
 package com.engineerharish.pocketlm.data
 
 import com.engineerharish.pocketlm.engine.LlamaEngine
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,7 +12,7 @@ import kotlinx.coroutines.sync.withLock
 sealed interface LoadState {
     data object Idle : LoadState
     data class Loading(val name: String) : LoadState
-    data class Ready(val model: LocalModel, val contextLength: Int, val threads: Int, val vision: Boolean = false) : LoadState
+    data class Ready(val model: LocalModel, val contextLength: Int, val threads: Int, val vision: Boolean = false, val loraKey: String = "") : LoadState
     data class Failed(val name: String, val message: String) : LoadState
 }
 
@@ -28,17 +29,15 @@ class ModelSession(
     suspend fun load(model: LocalModel): Boolean = mutex.withLock {
         val ms = settings.modelSettings(model.fileName).first()
         val current = _state.value
-        if (current is LoadState.Ready &&
-            current.model.file == model.file &&
-            current.contextLength == ms.contextLength &&
-            current.threads == ms.threads &&
-            (current.vision || !model.canSeeImages)
-        ) return@withLock true
 
+        val loras = ms.loras.filter { it.enabled }.map { File(File(model.file.parentFile, "lora/" + model.fileName), it.name) to it.strength }.filter { it.first.isFile }
+        val loraKey = loras.joinToString { it.first.name + it.second }
+        if (current is LoadState.Ready && current.model.file == model.file && current.contextLength == ms.contextLength &&
+            current.threads == ms.threads && current.loraKey == loraKey && (current.vision || !model.canSeeImages)) return@withLock true
         _state.value = LoadState.Loading(model.displayName)
-        val ok = engine.load(model.file.absolutePath, ms.contextLength, ms.threads, model.mmproj?.absolutePath)
+        val ok = engine.load(model.file.absolutePath, ms.contextLength, ms.threads, model.mmproj?.absolutePath, loras.map { it.first.absolutePath to it.second })
         _state.value = if (ok) {
-            LoadState.Ready(model, ms.contextLength, ms.threads, engine.hasVision)
+            LoadState.Ready(model, ms.contextLength, ms.threads, engine.hasVision, loraKey)
         } else {
             LoadState.Failed(
                 model.displayName,

@@ -25,6 +25,8 @@ class AppContainer(context: Context) {
     val settings = SettingsRepository(context)
     val session = ModelSession(engine, settings)
     val speaker = Speaker(context)
+    /** Text another screen wants placed in the chat box (e.g. from Audio Scribe). */
+    val draftInbox = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
 
 val Application.container: AppContainer get() = (this as PocketLmApp).container

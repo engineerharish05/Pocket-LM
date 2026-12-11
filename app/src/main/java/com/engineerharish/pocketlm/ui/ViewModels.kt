@@ -11,6 +11,7 @@ import com.engineerharish.pocketlm.data.CatalogModel
 import com.engineerharish.pocketlm.data.Character
 import com.engineerharish.pocketlm.data.LoadState
 import com.engineerharish.pocketlm.data.LocalModel
+import com.engineerharish.pocketlm.data.LoraRef
 import com.engineerharish.pocketlm.data.ModelSettings
 import com.engineerharish.pocketlm.data.SettingsRepository
 import com.engineerharish.pocketlm.data.deviceRamBytes
@@ -89,6 +90,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch { c.models.refresh() }
+        viewModelScope.launch {
+            c.draftInbox.collect { t -> if (t != null) { _draft.value = t; c.draftInbox.value = null } }
+        }
     }
 
     /** Load a different model from the chat header. The chat stays. */
@@ -156,7 +160,19 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             val ready = ensureModel() ?: return@launch
             val ms = c.settings.modelSettings(ready.model.fileName).first()
-            val turns = buildTurns(ms.copy(systemPrompt = character.value?.instructions ?: ms.systemPrompt), ready.model)
+            val skills = c.settings.skills.first()
+            var system = character.value?.instructions ?: ms.systemPrompt
+            if ("datetime" in skills) system = (system + "\n" + com.engineerharish.pocketlm.data.Skills.dateTimeLine()).trim()
+            val turns = buildTurns(ms.copy(systemPrompt = system), ready.model).toMutableList()
+            val lastUser = turns.indexOfLast { it.role == "user" }
+            if (lastUser >= 0) {
+                val raw = _messages.value.lastOrNull { it.role == Role.User }?.text.orEmpty()
+                val extras = mutableListOf<String>()
+                if ("calculator" in skills) com.engineerharish.pocketlm.data.Skills.calculate(raw)?.let { extras += "Calculator result (exact): $it" }
+                if ("wikipedia" in skills && !c.settings.app.first().offlineOnly && raw.length > 3)
+                    com.engineerharish.pocketlm.data.Skills.wikipedia(raw)?.let { extras += "Wikipedia says: $it" }
+                if (extras.isNotEmpty()) turns[lastUser] = turns[lastUser].copy(content = turns[lastUser].content + "\n\n[" + extras.joinToString(" ") + "]")
+            }
             val id = nextId++
             _messages.update { it + UiMessage(id, Role.Assistant, "", streaming = true) }
             _generating.value = true
@@ -380,6 +396,24 @@ class ModelConfigViewModel(app: Application, handle: SavedStateHandle) : Android
         }
     }
 
+    fun addLora(uri: Uri) {
+        val m = model ?: return
+        viewModelScope.launch {
+            c.models.importLora(m, uri)
+                .onSuccess { name ->
+                    update { it.copy(loras = it.loras.filter { l -> l.name != name } + LoraRef(name)) }
+                    _notices.tryEmit("Added. It applies the next time the model loads.")
+                }
+                .onFailure { _notices.tryEmit(it.message ?: "Couldn't add that file.") }
+        }
+    }
+
+    fun removeLora(name: String) {
+        val m = model ?: return
+        java.io.File(c.models.loraDir(m), name).delete()
+        update { it.copy(loras = it.loras.filter { l -> l.name != name }) }
+    }
+
     fun importProjector(uri: Uri, onDone: () -> Unit) {
         val m = model ?: return
         viewModelScope.launch {
@@ -471,6 +505,14 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
             if (tps > 0) results.update { list -> list.filter { it.model != ready.model.displayName } + BenchResult(ready.model.displayName, tps) }
         }
     }
+}
+
+class ToolsViewModel(app: Application) : AndroidViewModel(app) {
+    private val c = app.container
+    val skills = c.settings.skills.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    val offline = c.settings.app.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    fun setSkill(id: String, on: Boolean) { viewModelScope.launch { c.settings.setSkill(id, on) } }
+    fun sendToChat(text: String) { c.draftInbox.value = text }
 }
 
 // ---------------------------------------------------------------- Characters

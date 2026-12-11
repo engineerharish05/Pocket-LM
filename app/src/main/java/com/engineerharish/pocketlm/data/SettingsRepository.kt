@@ -22,7 +22,10 @@ data class AppSettings(
 )
 
 /** Settings saved separately for each model file. */
+data class LoraRef(val name: String, val enabled: Boolean = true, val strength: Float = 1f)
+
 data class ModelSettings(
+    val loras: List<LoraRef> = emptyList(),
     val systemPrompt: String = DEFAULT_PROMPT,
     val temperature: Float = 0.7f,
     val topP: Float = 0.9f,
@@ -45,6 +48,7 @@ data class ModelSettings(
         .put("contextLength", contextLength)
         .put("threads", threads)
         .put("thinking", thinking)
+        .put("loras", org.json.JSONArray().apply { loras.forEach { put(JSONObject().put("name", it.name).put("on", it.enabled).put("s", it.strength.toDouble())) } })
         .toString()
 
     companion object {
@@ -68,6 +72,7 @@ data class ModelSettings(
                     contextLength = o.optInt("contextLength", d.contextLength),
                     threads = o.optInt("threads", d.threads),
                     thinking = o.optBoolean("thinking", d.thinking),
+                    loras = o.optJSONArray("loras")?.let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let { LoraRef(it.getString("name"), it.optBoolean("on", true), it.optDouble("s", 1.0).toFloat()) } } } ?: emptyList(),
                 )
             }.getOrDefault(ModelSettings())
         }
@@ -82,6 +87,7 @@ class SettingsRepository(private val context: Context) {
         val WIFI_ONLY = booleanPreferencesKey("wifi_only_downloads")
         val DEFAULT_MODEL = stringPreferencesKey("default_model")
         val LAST_MODEL = stringPreferencesKey("last_model")
+        val SKILLS = stringPreferencesKey("skills")
         val CHARACTERS = stringPreferencesKey("characters")
         val ACTIVE_CHARACTER = stringPreferencesKey("active_character")
         fun model(fileName: String) = stringPreferencesKey("model:$fileName")
@@ -95,6 +101,16 @@ class SettingsRepository(private val context: Context) {
             defaultModel = p[Keys.DEFAULT_MODEL]?.takeIf { it.isNotBlank() },
             lastModel = p[Keys.LAST_MODEL]?.takeIf { it.isNotBlank() },
         )
+    }
+
+    val skills: Flow<Set<String>> = context.dataStore.data.map { (it[Keys.SKILLS] ?: "datetime,calculator").split(",").filter { s -> s.isNotBlank() }.toSet() }
+
+    suspend fun setSkill(id: String, on: Boolean) {
+        context.dataStore.edit { p ->
+            val cur = (p[Keys.SKILLS] ?: "datetime,calculator").split(",").filter { it.isNotBlank() }.toMutableSet()
+            if (on) cur.add(id) else cur.remove(id)
+            p[Keys.SKILLS] = cur.joinToString(",")
+        }
     }
 
     val characters: Flow<List<Character>> = context.dataStore.data.map { charactersFromJson(it[Keys.CHARACTERS]) }

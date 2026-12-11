@@ -46,11 +46,12 @@ class LlamaEngine {
     var hasVision = false
         private set
 
-    suspend fun load(path: String, contextLength: Int, threads: Int, mmprojPath: String? = null): Boolean = withContext(dispatcher) {
+    suspend fun load(path: String, contextLength: Int, threads: Int, mmprojPath: String? = null, loras: List<Pair<String, Float>> = emptyList()): Boolean = withContext(dispatcher) {
         freeInternal()
         val h = LlamaBridge.nativeLoad(path, contextLength, threads, 0)
         if (h == 0L) return@withContext false
         handle = h
+        loras.forEach { (p, scale) -> LlamaBridge.nativeAddLora(h, p, scale) }
         hasVision = mmprojPath != null && LlamaBridge.nativeLoadVision(h, mmprojPath, threads)
         description = LlamaBridge.nativeDescribe(h)?.toString(Charsets.UTF_8)
         true

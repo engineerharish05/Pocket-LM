@@ -1,0 +1,79 @@
+package com.engineerharish.pocketlm.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Small helpers the app can give the model. Each one only adds facts to the prompt. */
+data class Skill(val id: String, val name: String, val description: String, val needsWeb: Boolean)
+
+val SKILLS = listOf(
+    Skill("datetime", "Date and time", "Tells the model today's date and the time.", false),
+    Skill("calculator", "Calculator", "Does the maths for sums like 12*(3+4), so answers are exact.", false),
+    Skill("wikipedia", "Wikipedia", "Looks up a short summary online to ground answers.", true),
+)
+
+object Skills {
+    fun dateTimeLine(): String =
+        "Current date and time: " + SimpleDateFormat("EEEE, d MMMM yyyy, h:mm a", Locale.ENGLISH).format(Date())
+
+    private val exprRegex = Regex("""(?<![\w.])\d[\d\s+\-*/().^%]*[+\-*/^%][\d\s+\-*/().^%]*\d(?![\w.])""")
+
+    /** Finds a sum in [text] and works it out. Returns "expr = result" or null. */
+    fun calculate(text: String): String? {
+        val m = exprRegex.find(text) ?: return null
+        val expr = m.value.trim()
+        val v = runCatching { Parser(expr.replace("^", "**").replace(" ", "")).parse() }.getOrNull() ?: return null
+        if (v.isNaN() || v.isInfinite()) return null
+        val shown = if (v == Math.floor(v) && Math.abs(v) < 1e15) v.toLong().toString() else String.format(Locale.US, "%.6g", v)
+        return "$expr = $shown"
+    }
+
+    suspend fun wikipedia(query: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val q = URLEncoder.encode(query.take(100), "UTF-8")
+            val search = JSONObject(fetch("https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=$q"))
+            val hits = search.getJSONObject("query").getJSONArray("search")
+            if (hits.length() == 0) return@runCatching null
+            val title = hits.getJSONObject(0).getString("title")
+            val sum = JSONObject(fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + URLEncoder.encode(title.replace(' ', '_'), "UTF-8")))
+            "$title: " + sum.optString("extract").take(700)
+        }.getOrNull()
+    }
+
+    private fun fetch(url: String): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 8_000; c.readTimeout = 8_000
+        c.setRequestProperty("User-Agent", "PocketLM-Android")
+        return try { c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() }
+    }
+
+    /** Minimal + - * / ** % and brackets parser. */
+    private class Parser(val s: String) {
+        var i = 0
+        fun parse(): Double { val v = expr(); require(i == s.length); return v }
+        fun expr(): Double { var v = term(); while (i < s.length && (s[i] == '+' || s[i] == '-')) { val op = s[i++]; val r = term(); v = if (op == '+') v + r else v - r }; return v }
+        fun term(): Double {
+            var v = power()
+            while (i < s.length && (s[i] == '*' && !s.startsWith("**", i) || s[i] == '/' || s[i] == '%')) {
+                val op = s[i++]; val r = power()
+                v = when (op) { '*' -> v * r; '/' -> v / r; else -> v % r }
+            }
+            return v
+        }
+        fun power(): Double { val b = unary(); if (s.startsWith("**", i)) { i += 2; return Math.pow(b, power()) }; return b }
+        fun unary(): Double { if (i < s.length && s[i] == '-') { i++; return -unary() }; return atom() }
+        fun atom(): Double {
+            if (s[i] == '(') { i++; val v = expr(); require(s[i++] == ')'); return v }
+            val st = i
+            while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
+            return s.substring(st, i).toDouble()
+        }
+    }
+}

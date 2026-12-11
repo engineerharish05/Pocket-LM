@@ -46,6 +46,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.engineerharish.pocketlm.ui.screens.BenchmarkScreen
+import com.engineerharish.pocketlm.ui.screens.AudioScribeScreen
+import com.engineerharish.pocketlm.ui.screens.SkillsScreen
+import com.engineerharish.pocketlm.ui.screens.PhoneActionsScreen
+import com.engineerharish.pocketlm.ui.screens.GardenScreen
 import com.engineerharish.pocketlm.ui.screens.PromptLabScreen
 import com.engineerharish.pocketlm.ui.screens.ChatScreen
 import com.engineerharish.pocketlm.ui.screens.CharactersScreen
@@ -64,6 +68,10 @@ object Routes {
     const val CHARACTERS = "characters"
     const val PROMPT_LAB = "promptlab"
     const val BENCHMARK = "benchmark"
+    const val SCRIBE = "scribe"
+    const val SKILLS = "skills"
+    const val PHONE = "phone"
+    const val GARDEN = "garden"
     const val MODEL = "model/{name}"
     const val MODEL_SETTINGS = "model/{name}/settings"
     fun model(fileName: String) = "model/${Uri.encode(fileName)}"
@@ -97,7 +105,7 @@ fun AppRoot() {
         route == null -> Routes.CHAT
         route.startsWith("model") -> Routes.MODELS
         route == Routes.CHARACTERS -> Routes.CHAT
-        route == Routes.PROMPT_LAB || route == Routes.BENCHMARK -> Routes.TOOLS
+        route in listOf(Routes.PROMPT_LAB, Routes.BENCHMARK, Routes.SCRIBE, Routes.SKILLS, Routes.PHONE, Routes.GARDEN) -> Routes.TOOLS
         else -> route
     }
     val nameArg = listOf(navArgument("name") { type = NavType.StringType })
@@ -122,6 +130,10 @@ fun AppRoot() {
                 CharactersScreen(onBack = { nav.popBackStack() }, onUsed = { nav.popBackStack() })
             }
             composable(Routes.PROMPT_LAB) { PromptLabScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.SCRIBE) { AudioScribeScreen(onBack = { nav.popBackStack() }, onSendToChat = { nav.openTab(Routes.CHAT) }) }
+            composable(Routes.SKILLS) { SkillsScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.PHONE) { PhoneActionsScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.GARDEN) { GardenScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.BENCHMARK) { BenchmarkScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.SETTINGS) {
                 SettingsScreen(onOpenModels = { nav.openTab(Routes.MODELS) })

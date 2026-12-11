@@ -122,6 +122,20 @@ Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeLoad(
     return reinterpret_cast<jlong>(s);
 }
 
+// Applies a LoRA fine-tune file on top of the loaded model. Returns true on success.
+JNIEXPORT jboolean JNICALL
+Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeAddLora(
+        JNIEnv *env, jobject, jlong handle, jstring jpath, jfloat scale) {
+    Session *s = from_handle(handle);
+    if (!s) return JNI_FALSE;
+    const char *path = env->GetStringUTFChars(jpath, nullptr);
+    llama_adapter_lora *ad = llama_adapter_lora_init(s->model, path);
+    env->ReleaseStringUTFChars(jpath, path);
+    if (!ad) return JNI_FALSE;
+    s->cached.clear();
+    return llama_set_adapter_lora(s->ctx, ad, scale) == 0 ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL
 Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeFree(JNIEnv *, jobject, jlong handle) {
     Session *s = from_handle(handle);

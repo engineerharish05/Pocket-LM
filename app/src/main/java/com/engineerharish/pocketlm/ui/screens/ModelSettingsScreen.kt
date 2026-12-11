@@ -64,7 +64,7 @@ fun ModelSettingsScreen(onBack: () -> Unit, vm: ModelConfigViewModel = viewModel
             when (tab) {
                 0 -> BasicTab(s, vm::update)
                 1 -> AdvancedTab(s, vm::update, vm::reset)
-                else -> FineTuneTab()
+                else -> FineTuneTab(s, vm::update, vm::addLora, vm::removeLora)
             }
         }
     }
@@ -153,15 +153,30 @@ private fun AdvancedTab(
 }
 
 @Composable
-private fun FineTuneTab() {
+private fun FineTuneTab(
+    s: ModelSettings,
+    update: ((ModelSettings) -> ModelSettings) -> Unit,
+    onAdd: (android.net.Uri) -> Unit,
+    onRemove: (String) -> Unit,
+) {
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) onAdd(uri) }
     NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) {
-        NeoBadge("Next update", Neo.Card)
-        Text("Fine-tune adapters", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
+        Text("Fine-tune adapters", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Add small LoRA files that teach this model a new skill, like Verilog help or Tamil chat, and set how strongly each one applies.",
+            "Add small LoRA files (.gguf) that teach this model a new skill, like Verilog help or Tamil chat. They must be made for this exact model. Train one on Colab, copy it to your phone, then add it here.",
             style = MaterialTheme.typography.bodyMedium,
         )
     }
-    NeoButton("Add fine-tune file", onClick = {}, enabled = false, icon = Icons.Outlined.UploadFile, modifier = Modifier.fillMaxWidth())
-    NeoButton("Export my chats for training", onClick = {}, enabled = false, color = Neo.Card, modifier = Modifier.fillMaxWidth())
+    s.loras.forEach { l ->
+        NeoCard(Modifier.fillMaxWidth()) {
+            NeoToggleRow(l.name.removeSuffix(".gguf"), "Applies next time the model loads", l.enabled,
+                { v -> update { it.copy(loras = it.loras.map { x -> if (x.name == l.name) x.copy(enabled = v) else x }) } })
+            NeoSliderRow("Strength", f2(l.strength), l.strength, 0.1f..2f, 18,
+                { v -> update { it.copy(loras = it.loras.map { x -> if (x.name == l.name) x.copy(strength = (v * 10).roundToInt() / 10f) else x }) } })
+            NeoButton("Remove", onClick = { onRemove(l.name) }, color = Neo.Card, small = true)
+        }
+    }
+    NeoButton("Add fine-tune file", onClick = { picker.launch(arrayOf("*/*")) }, icon = Icons.Outlined.UploadFile, modifier = Modifier.fillMaxWidth())
 }
