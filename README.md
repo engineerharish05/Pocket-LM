@@ -2,8 +2,7 @@
 
 Run open-source AI models on your Android phone, fully offline, with a simple neubrutalist UI.
 
-**Status:** Phase 1. Text chat works on-device through [llama.cpp](https://github.com/ggml-org/llama.cpp).
-Image chat, Characters and the Tools screens come next.
+**Status:** Phase 2. Runs on-device through [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
 ## What works now
 - Chat with any GGUF model, streamed word by word, with stop, retry, edit, copy and read aloud
@@ -13,12 +12,12 @@ Image chat, Characters and the Tools screens come next.
 - Per-model settings: personality, creativity, reply length, memory length, temperature, top-p, top-k, repeat penalty, threads
 - App settings: offline only, read replies aloud, Wi-Fi-only downloads, default model, storage
 
-## Roadmap
-1. Image chat (vision models with an mmproj file)
-2. Characters (personas) and the Character store
-3. Hugging Face search, Benchmark, Prompt Lab
-4. Audio Scribe, Skills, phone actions
-5. LoRA fine-tune adapters, GPU (Vulkan / OpenCL)
+## Also working now
+Image chat (vision models), Characters and store, Hugging Face search, Benchmark, Prompt Lab,
+Audio Scribe, Skills (date, calculator, Wikipedia), Phone actions, Tiny Garden, LoRA fine-tune adapters.
+
+## Still to do
+GPU acceleration (Vulkan), letting the AI trigger phone actions itself, loading skills from a URL.
 
 ## Get the app
 Every push to `main` builds an APK with GitHub Actions.
