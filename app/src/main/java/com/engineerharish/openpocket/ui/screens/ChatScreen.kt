@@ -1,0 +1,485 @@
+package com.engineerharish.openpocket.ui.screens
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role as SemanticsRole
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.engineerharish.openpocket.data.LoadState
+import com.engineerharish.openpocket.ui.ChatViewModel
+import com.engineerharish.openpocket.ui.Role
+import com.engineerharish.openpocket.ui.UiMessage
+import com.engineerharish.openpocket.ui.components.NeoButton
+import com.engineerharish.openpocket.ui.components.NeoCard
+import com.engineerharish.openpocket.ui.components.NeoIconButton
+import com.engineerharish.openpocket.ui.components.neo
+import com.engineerharish.openpocket.ui.splitThinking
+import com.engineerharish.openpocket.ui.theme.Neo
+
+private val SUGGESTIONS = listOf(
+    "Explain how a 555 timer works",
+    "Write a Verilog 2:1 mux",
+    "Quiz me on CMOS basics",
+)
+
+@Composable
+fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
+    val messages by vm.messages.collectAsStateWithLifecycle()
+    val generating by vm.generating.collectAsStateWithLifecycle()
+    val load by vm.loadState.collectAsStateWithLifecycle()
+    val draft by vm.draft.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(Unit) {
+        vm.notices.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
+    // Keep the newest text in view while the reply streams in.
+    LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
+        if (messages.isNotEmpty()) listState.scrollToItem(messages.lastIndex, 100_000)
+    }
+
+    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!heard.isNullOrBlank()) vm.setDraft((vm.draft.value + " " + heard).trim())
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        ChatHeader(load, onModel = onOpenModels, onNew = vm::newChat)
+
+        if (messages.isEmpty()) {
+            EmptyChat(
+                load = load,
+                onOpenModels = onOpenModels,
+                onSuggestion = vm::setDraft,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            LazyColumn(
+                Modifier.weight(1f),
+                state = listState,
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(messages, key = { it.id }) { m ->
+                    if (m.role == Role.User) {
+                        UserBubble(m, canEdit = !generating, onEdit = { vm.edit(m.id) })
+                    } else {
+                        AssistantBubble(
+                            m,
+                            busy = generating,
+                            onSpeak = { vm.speak(m.text) },
+                            onRetry = { vm.retry(m.id) },
+                            onCopy = {
+                                clipboard.setText(AnnotatedString(splitThinking(m.text).answer))
+                                Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        Composer(
+            value = draft,
+            onValueChange = vm::setDraft,
+            generating = generating,
+            onSend = vm::send,
+            onStop = vm::stop,
+            onMic = {
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message")
+                try {
+                    speech.launch(intent)
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(context, "Voice typing isn't available on this phone.", Toast.LENGTH_LONG).show()
+                }
+            },
+            onImage = {
+                Toast.makeText(context, "Chat with images is coming in the next update.", Toast.LENGTH_LONG).show()
+            },
+        )
+    }
+}
+
+@Composable
+private fun ChatHeader(load: LoadState, onModel: () -> Unit, onNew: () -> Unit) {
+    val (label, dot) = when (load) {
+        LoadState.Idle -> "Pick a model" to Neo.Line
+        is LoadState.Loading -> "Loading ${load.name}…" to Neo.Yellow
+        is LoadState.Ready -> load.model.displayName to Neo.Green
+        is LoadState.Failed -> "Couldn't load ${load.name}" to Neo.Red
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier
+                .size(50.dp)
+                .neo(Neo.Pink, radius = 25.dp, shadow = 3.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("AI", fontWeight = FontWeight.Black)
+        }
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 50.dp)
+                .neo(radius = 12.dp, shadow = 3.dp)
+                .clickable(role = SemanticsRole.Button, onClick = onModel)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(dot)
+                    .border(2.dp, Neo.Ink, CircleShape),
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Neo.Ink)
+        }
+        NeoIconButton(Icons.Filled.Add, "New chat", onNew, color = Neo.Yellow)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EmptyChat(
+    load: LoadState,
+    onOpenModels: () -> Unit,
+    onSuggestion: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+    ) {
+        NeoCard(color = Neo.Yellow, modifier = Modifier.fillMaxWidth()) {
+            Text("Hi! Ask me anything.", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "The AI runs fully on your phone. Nothing you type leaves it.",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            if (load !is LoadState.Ready) {
+                NeoButton(
+                    "Get a model",
+                    onClick = onOpenModels,
+                    color = Neo.Card,
+                    modifier = Modifier.padding(top = 14.dp),
+                )
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SUGGESTIONS.forEach { s ->
+                Box(
+                    Modifier
+                        .neo(radius = 20.dp, shadow = 3.dp)
+                        .clickable { onSuggestion(s) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Text(s, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UserBubble(m: UiMessage, canEdit: Boolean, onEdit: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        Box(
+            Modifier
+                .widthIn(max = 300.dp)
+                .neo(Neo.Blue, shadow = 3.dp)
+                .padding(12.dp),
+        ) {
+            Text(m.text, style = MaterialTheme.typography.bodyLarge)
+        }
+        if (canEdit) SmallAction("Edit", Icons.Outlined.Edit, onEdit)
+    }
+}
+
+@Composable
+private fun AssistantBubble(
+    m: UiMessage,
+    busy: Boolean,
+    onSpeak: () -> Unit,
+    onRetry: () -> Unit,
+    onCopy: () -> Unit,
+) {
+    val parsed = remember(m.text) { splitThinking(m.text) }
+    Column(Modifier.fillMaxWidth(0.94f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (parsed.thoughts != null) ThoughtChip(parsed.thoughts, parsed.done)
+        NeoCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+            if (parsed.answer.isBlank() && m.streaming) {
+                Text(if (parsed.thoughts != null) "Thinking…" else "…", style = MaterialTheme.typography.bodyLarge, color = Neo.InkSoft)
+            } else {
+                RichText(parsed.answer)
+            }
+        }
+        if (!m.streaming) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                SmallAction("Read aloud", Icons.AutoMirrored.Outlined.VolumeUp, onSpeak)
+                if (!busy) SmallAction("Retry", Icons.Outlined.Refresh, onRetry)
+                SmallAction("Copy", Icons.Outlined.ContentCopy, onCopy)
+            }
+            m.stats?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Neo.InkSoft) }
+        }
+    }
+}
+
+@Composable
+private fun ThoughtChip(thoughts: String, done: Boolean) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column {
+        Row(
+            Modifier
+                .neo(Neo.Line, radius = 20.dp, shadow = 2.dp)
+                .clickable { open = !open }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(if (done) "Thought it through" else "Thinking…", style = MaterialTheme.typography.labelLarge)
+            Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
+        }
+        if (open) {
+            Text(
+                thoughts,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Neo.InkSoft,
+                modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SmallAction(label: String, icon: ImageVector, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(role = SemanticsRole.Button, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = Neo.Ink)
+        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun Composer(
+    value: String,
+    onValueChange: (String) -> Unit,
+    generating: Boolean,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+    onMic: () -> Unit,
+    onImage: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        NeoIconButton(Icons.Outlined.Image, "Add image", onImage)
+        Box(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 50.dp)
+                .neo(radius = 14.dp, shadow = 3.dp)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Neo.Ink),
+                cursorBrush = SolidColor(Neo.Ink),
+                maxLines = 5,
+                modifier = Modifier.fillMaxWidth(),
+                decorationBox = { inner ->
+                    if (value.isEmpty()) Text("Message…", style = MaterialTheme.typography.bodyLarge, color = Neo.InkSoft)
+                    inner()
+                },
+            )
+        }
+        when {
+            generating -> NeoIconButton(Icons.Filled.Stop, "Stop", onStop, color = Neo.Red)
+            value.isBlank() -> NeoIconButton(Icons.Outlined.Mic, "Speak", onMic)
+            else -> NeoIconButton(Icons.Filled.ArrowUpward, "Send", onSend, color = Neo.Yellow)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Simple markdown
+
+private data class Part(val code: Boolean, val text: String)
+
+private fun splitCode(text: String): List<Part> {
+    val out = mutableListOf<Part>()
+    var i = 0
+    var code = false
+    while (true) {
+        val j = text.indexOf("```", i)
+        val chunk = if (j < 0) text.substring(i) else text.substring(i, j)
+        out += Part(code, if (code) stripLanguage(chunk) else chunk.trim())
+        if (j < 0) break
+        code = !code
+        i = j + 3
+    }
+    return out.filter { it.text.isNotEmpty() }
+}
+
+private fun stripLanguage(s: String): String {
+    val nl = s.indexOf('\n')
+    val first = if (nl >= 0) s.substring(0, nl).trim() else ""
+    return (if (nl >= 0 && first.matches(Regex("[A-Za-z0-9_+#.-]*"))) s.substring(nl + 1) else s).trimEnd()
+}
+
+private fun inlineMarkdown(s: String): AnnotatedString = buildAnnotatedString {
+    var i = 0
+    while (i < s.length) {
+        when {
+            s.startsWith("**", i) -> {
+                val e = s.indexOf("**", i + 2)
+                if (e > i + 2) {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(s.substring(i + 2, e)) }
+                    i = e + 2
+                } else {
+                    append("**"); i += 2
+                }
+            }
+            s[i] == '`' -> {
+                val e = s.indexOf('`', i + 1)
+                if (e > i + 1) {
+                    withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = Neo.Line)) {
+                        append(s.substring(i + 1, e))
+                    }
+                    i = e + 1
+                } else {
+                    append('`'); i++
+                }
+            }
+            s.startsWith("### ", i) && (i == 0 || s[i - 1] == '\n') -> i += 4
+            s.startsWith("## ", i) && (i == 0 || s[i - 1] == '\n') -> i += 3
+            s.startsWith("# ", i) && (i == 0 || s[i - 1] == '\n') -> i += 2
+            else -> {
+                append(s[i]); i++
+            }
+        }
+    }
+}
+
+@Composable
+private fun RichText(text: String) {
+    val parts = remember(text) { splitCode(text) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        parts.forEach { p ->
+            if (p.code) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Neo.Ink)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(12.dp),
+                ) {
+                    Text(p.text, color = Neo.Card, fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp)
+                }
+            } else {
+                Text(inlineMarkdown(p.text), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}

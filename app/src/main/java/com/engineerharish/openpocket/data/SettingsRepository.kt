@@ -1,0 +1,112 @@
+package com.engineerharish.openpocket.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.engineerharish.openpocket.engine.SamplingParams
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import org.json.JSONObject
+
+private val Context.dataStore by preferencesDataStore(name = "settings")
+
+data class AppSettings(
+    val offlineOnly: Boolean = true,
+    val readAloud: Boolean = false,
+    val wifiOnlyDownloads: Boolean = false,
+    val defaultModel: String? = null,
+    val lastModel: String? = null,
+)
+
+/** Settings saved separately for each model file. */
+data class ModelSettings(
+    val systemPrompt: String = DEFAULT_PROMPT,
+    val temperature: Float = 0.7f,
+    val topP: Float = 0.9f,
+    val topK: Int = 40,
+    val repeatPenalty: Float = 1.1f,
+    val maxTokens: Int = 512,
+    val contextLength: Int = 2048,
+    val threads: Int = defaultThreads(),
+    val thinking: Boolean = true,
+) {
+    fun sampling() = SamplingParams(temperature, topP, topK, repeatPenalty, maxTokens)
+
+    fun toJson(): String = JSONObject()
+        .put("systemPrompt", systemPrompt)
+        .put("temperature", temperature.toDouble())
+        .put("topP", topP.toDouble())
+        .put("topK", topK)
+        .put("repeatPenalty", repeatPenalty.toDouble())
+        .put("maxTokens", maxTokens)
+        .put("contextLength", contextLength)
+        .put("threads", threads)
+        .put("thinking", thinking)
+        .toString()
+
+    companion object {
+        const val DEFAULT_PROMPT = "You are a helpful assistant. Give clear, short answers."
+        val CONTEXT_OPTIONS = listOf(1024, 2048, 4096)
+
+        fun defaultThreads(): Int = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+
+        fun fromJson(json: String?): ModelSettings {
+            if (json.isNullOrBlank()) return ModelSettings()
+            return runCatching {
+                val o = JSONObject(json)
+                val d = ModelSettings()
+                ModelSettings(
+                    systemPrompt = o.optString("systemPrompt", d.systemPrompt),
+                    temperature = o.optDouble("temperature", d.temperature.toDouble()).toFloat(),
+                    topP = o.optDouble("topP", d.topP.toDouble()).toFloat(),
+                    topK = o.optInt("topK", d.topK),
+                    repeatPenalty = o.optDouble("repeatPenalty", d.repeatPenalty.toDouble()).toFloat(),
+                    maxTokens = o.optInt("maxTokens", d.maxTokens),
+                    contextLength = o.optInt("contextLength", d.contextLength),
+                    threads = o.optInt("threads", d.threads),
+                    thinking = o.optBoolean("thinking", d.thinking),
+                )
+            }.getOrDefault(ModelSettings())
+        }
+    }
+}
+
+class SettingsRepository(private val context: Context) {
+
+    object Keys {
+        val OFFLINE = booleanPreferencesKey("offline_only")
+        val READ_ALOUD = booleanPreferencesKey("read_aloud")
+        val WIFI_ONLY = booleanPreferencesKey("wifi_only_downloads")
+        val DEFAULT_MODEL = stringPreferencesKey("default_model")
+        val LAST_MODEL = stringPreferencesKey("last_model")
+        fun model(fileName: String) = stringPreferencesKey("model:$fileName")
+    }
+
+    val app: Flow<AppSettings> = context.dataStore.data.map { p ->
+        AppSettings(
+            offlineOnly = p[Keys.OFFLINE] ?: true,
+            readAloud = p[Keys.READ_ALOUD] ?: false,
+            wifiOnlyDownloads = p[Keys.WIFI_ONLY] ?: false,
+            defaultModel = p[Keys.DEFAULT_MODEL]?.takeIf { it.isNotBlank() },
+            lastModel = p[Keys.LAST_MODEL]?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    suspend fun <T> set(key: Preferences.Key<T>, value: T) {
+        context.dataStore.edit { it[key] = value }
+    }
+
+    fun modelSettings(fileName: String): Flow<ModelSettings> =
+        context.dataStore.data.map { ModelSettings.fromJson(it[Keys.model(fileName)]) }
+
+    suspend fun saveModelSettings(fileName: String, settings: ModelSettings) {
+        context.dataStore.edit { it[Keys.model(fileName)] = settings.toJson() }
+    }
+
+    suspend fun clearModelSettings(fileName: String) {
+        context.dataStore.edit { it.remove(Keys.model(fileName)) }
+    }
+}

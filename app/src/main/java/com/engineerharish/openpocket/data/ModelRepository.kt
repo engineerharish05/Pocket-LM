@@ -1,0 +1,130 @@
+package com.engineerharish.openpocket.data
+
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * Keeps track of model files on the phone. Downloads go through Android's
+ * DownloadManager, so they keep running when the app is closed.
+ */
+class ModelRepository(private val context: Context) {
+
+    val dir: File
+        get() = File(context.getExternalFilesDir(null) ?: context.filesDir, "models").apply { mkdirs() }
+
+    private val downloadManager = context.getSystemService(DownloadManager::class.java)
+
+    private val _models = MutableStateFlow<List<LocalModel>>(emptyList())
+    val models: StateFlow<List<LocalModel>> = _models.asStateFlow()
+
+    private val _downloads = MutableStateFlow<List<DownloadInfo>>(emptyList())
+    val downloads: StateFlow<List<DownloadInfo>> = _downloads.asStateFlow()
+
+    /** Rescans the models folder and download progress. Safe to call often. */
+    suspend fun refresh() = withContext(Dispatchers.IO) {
+        pollDownloads()
+        _models.value = dir.listFiles { f -> f.isFile && f.name.endsWith(".gguf", ignoreCase = true) }
+            ?.sortedBy { it.name.lowercase() }
+            ?.map { LocalModel(it) }
+            ?: emptyList()
+    }
+
+    fun find(fileName: String): LocalModel? =
+        File(dir, fileName).takeIf { it.isFile }?.let { LocalModel(it) }
+
+    fun totalBytes(): Long = _models.value.sumOf { it.sizeBytes }
+
+    fun startDownload(model: CatalogModel, wifiOnly: Boolean): Long {
+        val request = DownloadManager.Request(Uri.parse(model.url))
+            .setTitle(model.fileName)
+            .setDescription("Model download")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalFilesDir(context, "models", model.fileName + PART_SUFFIX)
+            .setAllowedOverMetered(!wifiOnly)
+            .setAllowedOverRoaming(false)
+        return downloadManager.enqueue(request)
+    }
+
+    fun cancelDownload(id: Long) {
+        downloadManager.remove(id)
+    }
+
+    private fun pollDownloads() {
+        val active = mutableListOf<DownloadInfo>()
+        downloadManager.query(DownloadManager.Query())?.use { c ->
+            val idCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
+            val titleCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)
+            val statusCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
+            val doneCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+            val totalCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+            while (c.moveToNext()) {
+                val id = c.getLong(idCol)
+                val title = c.getString(titleCol) ?: continue
+                if (!title.endsWith(".gguf", ignoreCase = true)) continue
+                when (c.getInt(statusCol)) {
+                    DownloadManager.STATUS_SUCCESSFUL -> {
+                        // Move the finished file into place, then forget the download entry.
+                        val part = File(dir, title + PART_SUFFIX)
+                        if (part.exists()) part.renameTo(File(dir, title))
+                        downloadManager.remove(id)
+                    }
+                    DownloadManager.STATUS_FAILED ->
+                        active += DownloadInfo(id, title, c.getLong(doneCol), c.getLong(totalCol), failed = true)
+                    else ->
+                        active += DownloadInfo(id, title, c.getLong(doneCol), c.getLong(totalCol), failed = false)
+                }
+            }
+        }
+        _downloads.value = active
+    }
+
+    /** Copies a .gguf file the user picked (from Downloads, a USB drive, etc.) into the app. */
+    suspend fun importModel(uri: Uri): Result<LocalModel> = withContext(Dispatchers.IO) {
+        runCatching {
+            val name = displayName(uri) ?: "imported-${System.currentTimeMillis()}.gguf"
+            require(name.endsWith(".gguf", ignoreCase = true)) { "Please pick a .gguf file." }
+            val target = File(dir, name)
+            val tmp = File(dir, "$name.importing")
+            val input = context.contentResolver.openInputStream(uri)
+                ?: error("Couldn't open that file.")
+            input.use { inp ->
+                val magic = ByteArray(4)
+                require(inp.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF") {
+                    "That file isn't a GGUF model."
+                }
+                tmp.outputStream().use { out ->
+                    out.write(magic)
+                    inp.copyTo(out, 1 shl 20)
+                }
+            }
+            if (target.exists()) target.delete()
+            check(tmp.renameTo(target)) { "Couldn't save the model." }
+            refresh()
+            LocalModel(target)
+        }.onFailure {
+            dir.listFiles { f -> f.name.endsWith(".importing") }?.forEach { it.delete() }
+        }
+    }
+
+    suspend fun delete(model: LocalModel) = withContext(Dispatchers.IO) {
+        model.file.delete()
+        refresh()
+    }
+
+    private fun displayName(uri: Uri): String? =
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+
+    companion object {
+        const val PART_SUFFIX = ".download"
+    }
+}

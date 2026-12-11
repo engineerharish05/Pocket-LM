@@ -1,0 +1,167 @@
+package com.engineerharish.openpocket.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.engineerharish.openpocket.data.ModelSettings
+import com.engineerharish.openpocket.ui.ModelConfigViewModel
+import com.engineerharish.openpocket.ui.components.NeoBadge
+import com.engineerharish.openpocket.ui.components.NeoButton
+import com.engineerharish.openpocket.ui.components.NeoCard
+import com.engineerharish.openpocket.ui.components.NeoSegmented
+import com.engineerharish.openpocket.ui.components.NeoSliderRow
+import com.engineerharish.openpocket.ui.components.NeoTextField
+import com.engineerharish.openpocket.ui.components.NeoToggleRow
+import com.engineerharish.openpocket.ui.components.NeoTopBar
+import com.engineerharish.openpocket.ui.components.SectionLabel
+import com.engineerharish.openpocket.ui.theme.Neo
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private val CREATIVITY = listOf(0.3f, 0.7f, 1.1f)
+private val REPLY_LENGTH = listOf(256, 512, 1024)
+
+private fun nearestIndex(options: List<Float>, value: Float): Int =
+    options.indices.minBy { abs(options[it] - value) }
+
+private fun f2(v: Float) = String.format(Locale.US, "%.2f", v)
+
+@Composable
+fun ModelSettingsScreen(onBack: () -> Unit, vm: ModelConfigViewModel = viewModel()) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+
+    Column(Modifier.fillMaxSize()) {
+        NeoTopBar("Model settings", onBack = onBack, subtitle = vm.model?.displayName)
+        NeoSegmented(listOf("Basic", "Advanced", "Fine-tune"), tab, { tab = it }, Modifier.padding(horizontal = 16.dp))
+        val s = settings ?: return@Column
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (tab) {
+                0 -> BasicTab(s, vm::update)
+                1 -> AdvancedTab(s, vm::update, vm::reset)
+                else -> FineTuneTab()
+            }
+        }
+    }
+}
+
+@Composable
+private fun BasicTab(s: ModelSettings, update: ((ModelSettings) -> ModelSettings) -> Unit) {
+    SectionLabel("Personality")
+    Text("Tell the model how to behave in every chat.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
+    NeoTextField(
+        value = s.systemPrompt,
+        onValueChange = { v -> update { it.copy(systemPrompt = v) } },
+        placeholder = "e.g. You are a patient VLSI tutor.",
+        modifier = Modifier.fillMaxWidth(),
+        minLines = 4,
+        maxLines = 10,
+    )
+
+    SectionLabel("Creativity")
+    NeoSegmented(
+        listOf("Focused", "Balanced", "Creative"),
+        nearestIndex(CREATIVITY, s.temperature),
+        { i -> update { it.copy(temperature = CREATIVITY[i]) } },
+    )
+
+    SectionLabel("Reply length")
+    NeoSegmented(
+        listOf("Short", "Medium", "Long"),
+        nearestIndex(REPLY_LENGTH.map { it.toFloat() }, s.maxTokens.toFloat()),
+        { i -> update { it.copy(maxTokens = REPLY_LENGTH[i]) } },
+    )
+
+    NeoCard(Modifier.fillMaxWidth(), contentPadding = 10.dp) {
+        NeoToggleRow(
+            "Think before answering",
+            "For models that can think, like Qwen 3. Turn off for faster replies.",
+            checked = s.thinking,
+            onCheckedChange = { v -> update { it.copy(thinking = v) } },
+        )
+    }
+}
+
+@Composable
+private fun AdvancedTab(
+    s: ModelSettings,
+    update: ((ModelSettings) -> ModelSettings) -> Unit,
+    reset: () -> Unit,
+) {
+    val maxThreads = Runtime.getRuntime().availableProcessors().coerceAtLeast(2)
+    NeoCard(Modifier.fillMaxWidth()) {
+        NeoSliderRow(
+            "Temperature", f2(s.temperature), s.temperature, 0f..2f, 39,
+            { v -> update { it.copy(temperature = (v * 20).roundToInt() / 20f) } },
+            help = "Higher = more random.",
+        )
+        NeoSliderRow(
+            "Top-P", f2(s.topP), s.topP, 0.05f..1f, 18,
+            { v -> update { it.copy(topP = (v * 20).roundToInt() / 20f) } },
+        )
+        NeoSliderRow(
+            "Top-K", s.topK.toString(), s.topK.toFloat(), 1f..100f, 98,
+            { v -> update { it.copy(topK = v.roundToInt()) } },
+        )
+        NeoSliderRow(
+            "Repeat penalty", f2(s.repeatPenalty), s.repeatPenalty, 1f..1.5f, 9,
+            { v -> update { it.copy(repeatPenalty = (v * 20).roundToInt() / 20f) } },
+            help = "Stops the model repeating itself.",
+        )
+    }
+    NeoCard(Modifier.fillMaxWidth()) {
+        NeoSliderRow(
+            "Max reply tokens", s.maxTokens.toString(), s.maxTokens.toFloat(), 64f..2048f, 30,
+            { v -> update { it.copy(maxTokens = ((v / 64).roundToInt() * 64).coerceIn(64, 2048)) } },
+        )
+        NeoSliderRow(
+            "CPU threads", s.threads.toString(), s.threads.toFloat(), 1f..maxThreads.toFloat(), (maxThreads - 2).coerceAtLeast(0),
+            { v -> update { it.copy(threads = v.roundToInt()) } },
+            help = "4 is usually fastest. Applies next time the model loads.",
+        )
+    }
+    NeoCard(Modifier.fillMaxWidth(), color = Neo.Line) {
+        Text("Chat template", style = MaterialTheme.typography.titleMedium)
+        Text("Read automatically from the model file.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
+    }
+    NeoButton("Reset to defaults", onClick = reset, color = Neo.Card, icon = Icons.Outlined.Refresh, modifier = Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun FineTuneTab() {
+    NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) {
+        NeoBadge("Next update", Neo.Card)
+        Text("Fine-tune adapters", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
+        Text(
+            "Add small LoRA files that teach this model a new skill, like Verilog help or Tamil chat, and set how strongly each one applies.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    NeoButton("Add fine-tune file", onClick = {}, enabled = false, icon = Icons.Outlined.UploadFile, modifier = Modifier.fillMaxWidth())
+    NeoButton("Export my chats for training", onClick = {}, enabled = false, color = Neo.Card, modifier = Modifier.fillMaxWidth())
+}
