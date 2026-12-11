@@ -5,7 +5,11 @@ import android.content.Intent
 import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -99,6 +103,7 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
     val load by vm.loadState.collectAsStateWithLifecycle()
     val draft by vm.draft.collectAsStateWithLifecycle()
     val models by vm.models.collectAsStateWithLifecycle()
+    val pendingImage by vm.pendingImage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val listState = rememberLazyListState()
@@ -116,6 +121,10 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!heard.isNullOrBlank()) vm.setDraft((vm.draft.value + " " + heard).trim())
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.attachImage(uri)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -165,8 +174,10 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
             }
         }
 
+        pendingImage?.let { PendingImage(it, onRemove = vm::clearImage) }
         Composer(
             value = draft,
+            imageReady = pendingImage != null,
             onValueChange = vm::setDraft,
             generating = generating,
             onSend = vm::send,
@@ -183,7 +194,15 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
                 }
             },
             onImage = {
-                Toast.makeText(context, "Chat with images is coming in the next update.", Toast.LENGTH_LONG).show()
+                if (vm.canUseImages()) {
+                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                } else {
+                    Toast.makeText(
+                        context,
+                        "Load a vision model first (like SmolVLM) from the Models tab.",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
             },
         )
     }
@@ -343,7 +362,8 @@ private fun EmptyChat(
 
 @Composable
 private fun UserBubble(m: UiMessage, canEdit: Boolean, onEdit: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        m.image?.let { Thumb(it, 160.dp) }
         Box(
             Modifier
                 .widthIn(max = 300.dp)
@@ -412,6 +432,32 @@ private fun ThoughtChip(thoughts: String, done: Boolean) {
 }
 
 @Composable
+private fun Thumb(bytes: ByteArray, size: androidx.compose.ui.unit.Dp) {
+    val bmp = remember(bytes) { android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
+    if (bmp != null) {
+        Image(
+            bmp,
+            contentDescription = "Attached picture",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(size).neo(Neo.Card, radius = 12.dp, shadow = 3.dp),
+        )
+    }
+}
+
+@Composable
+private fun PendingImage(bytes: ByteArray, onRemove: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Thumb(bytes, 64.dp)
+        Text("Picture attached", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        NeoButton("Remove", onClick = onRemove, color = Neo.Card, small = true)
+    }
+}
+
+@Composable
 private fun SmallAction(label: String, icon: ImageVector, onClick: () -> Unit) {
     Row(
         Modifier
@@ -429,6 +475,7 @@ private fun SmallAction(label: String, icon: ImageVector, onClick: () -> Unit) {
 
 @Composable
 private fun Composer(
+    imageReady: Boolean,
     value: String,
     onValueChange: (String) -> Unit,
     generating: Boolean,
@@ -444,7 +491,7 @@ private fun Composer(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        NeoIconButton(Icons.Outlined.Image, "Add image (coming soon)", onImage, color = Neo.Line)
+        NeoIconButton(Icons.Outlined.Image, "Add image", onImage, color = if (imageReady) Neo.Yellow else Neo.Card)
         Box(
             Modifier
                 .weight(1f)
@@ -468,7 +515,7 @@ private fun Composer(
         }
         when {
             generating -> NeoIconButton(Icons.Filled.Stop, "Stop", onStop, color = Neo.Red)
-            value.isBlank() -> NeoIconButton(Icons.Outlined.Mic, "Speak", onMic)
+            value.isBlank() && !imageReady -> NeoIconButton(Icons.Outlined.Mic, "Speak", onMic)
             else -> NeoIconButton(Icons.Filled.ArrowUpward, "Send", onSend, color = Neo.Yellow)
         }
     }

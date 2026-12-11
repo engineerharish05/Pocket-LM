@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import kotlin.random.Random
 
-data class ChatTurn(val role: String, val content: String)
+data class ChatTurn(val role: String, val content: String, val image: ByteArray? = null)
 
 data class SamplingParams(
     val temperature: Float,
@@ -43,11 +43,15 @@ class LlamaEngine {
     var description: String? = null
         private set
 
-    suspend fun load(path: String, contextLength: Int, threads: Int): Boolean = withContext(dispatcher) {
+    var hasVision = false
+        private set
+
+    suspend fun load(path: String, contextLength: Int, threads: Int, mmprojPath: String? = null): Boolean = withContext(dispatcher) {
         freeInternal()
         val h = LlamaBridge.nativeLoad(path, contextLength, threads, 0)
         if (h == 0L) return@withContext false
         handle = h
+        hasVision = mmprojPath != null && LlamaBridge.nativeLoadVision(h, mmprojPath, threads)
         description = LlamaBridge.nativeDescribe(h)?.toString(Charsets.UTF_8)
         true
     }
@@ -59,6 +63,7 @@ class LlamaEngine {
             LlamaBridge.nativeFree(handle)
             handle = 0L
             description = null
+            hasVision = false
         }
     }
 
@@ -87,6 +92,7 @@ class LlamaEngine {
                 handle, prompt,
                 params.temperature, params.topP, params.topK, params.repeatPenalty,
                 params.maxTokens, Random.nextInt(),
+                turns.lastOrNull { it.image != null }?.takeIf { hasVision }?.image,
             ) { bytes ->
                 trySend(GenEvent.Token(String(bytes, Charsets.UTF_8)))
                 !stopRequested && isActive

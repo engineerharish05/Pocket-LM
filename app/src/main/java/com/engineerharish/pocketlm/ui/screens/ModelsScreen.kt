@@ -137,7 +137,7 @@ fun ModelsScreen(onOpenModel: (String) -> Unit, vm: ModelsViewModel = viewModel(
                         downloads.any { it.fileName == cm.fileName && !it.failed } -> "Downloading…"
                         else -> null
                     }
-                    CatalogCard(cm, fitFor(cm.sizeBytes, vm.ramBytes), state, onDownload = { vm.download(cm) })
+                    CatalogCard(cm, fitFor(cm.totalBytes, vm.ramBytes), state, onDownload = { vm.download(cm) })
                 }
                 item {
                     NeoCard(Modifier.fillMaxWidth(), color = Neo.Line) {
@@ -162,6 +162,7 @@ private fun LocalModelCard(m: LocalModel, loaded: Boolean, onClick: () -> Unit) 
                 Text(m.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                 Text("${formatBytes(m.sizeBytes)} · GGUF", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
             }
+            if (m.canSeeImages) NeoBadge("Sees images", Neo.Blue)
             if (loaded) NeoBadge("Loaded", Neo.Green)
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
@@ -199,7 +200,7 @@ private fun CatalogCard(cm: CatalogModel, fit: Fit, state: String?, onDownload: 
             Text(cm.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             NeoBadge(fit.label, fit.color())
         }
-        Text("${cm.maker} · ${formatBytes(cm.sizeBytes)}", style = MaterialTheme.typography.labelSmall, color = Neo.InkSoft)
+        Text("${cm.maker} · ${formatBytes(cm.totalBytes)}${if (cm.isVision) " · sees images" else ""}", style = MaterialTheme.typography.labelSmall, color = Neo.InkSoft)
         Text(cm.blurb, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 6.dp))
         NeoButton(
             state ?: "Download",

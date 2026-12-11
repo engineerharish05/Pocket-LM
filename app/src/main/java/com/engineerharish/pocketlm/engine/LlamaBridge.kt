@@ -6,6 +6,9 @@ object LlamaBridge {
         System.loadLibrary("pocketlm")
     }
 
+    /** Placeholder the vision library replaces with the picture. */
+    const val MEDIA_MARKER = "<__media__>"
+
     const val ERR_TOKENIZE = -2
     const val ERR_TOO_LONG = -3
     const val ERR_DECODE = -4
@@ -16,6 +19,7 @@ object LlamaBridge {
     }
 
     external fun nativeLoad(path: String, nCtx: Int, nThreads: Int, nGpuLayers: Int): Long
+    external fun nativeLoadVision(handle: Long, mmprojPath: String, nThreads: Int): Boolean
     external fun nativeFree(handle: Long)
     external fun nativeDescribe(handle: Long): ByteArray?
     external fun nativeFormatChat(handle: Long, roles: Array<String>, contents: Array<ByteArray>): ByteArray?
@@ -28,6 +32,7 @@ object LlamaBridge {
         repeatPenalty: Float,
         maxTokens: Int,
         seed: Int,
+        image: ByteArray?,
         callback: TokenCallback,
     ): Int
 }

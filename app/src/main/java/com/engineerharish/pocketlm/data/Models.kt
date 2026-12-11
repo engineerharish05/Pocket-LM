@@ -7,10 +7,15 @@ import java.util.Locale
 
 /** A .gguf file stored on the phone. */
 class LocalModel(val file: File) {
+    /** Image projector file that lets this model see pictures, if one is installed. */
+    val mmproj: File? get() = File(file.parentFile, MMPROJ_PREFIX + file.name).takeIf { it.isFile }
+    val canSeeImages: Boolean get() = mmproj != null
     val fileName: String get() = file.name
     val displayName: String get() = file.name.removeSuffix(".gguf").removeSuffix(".GGUF")
     val sizeBytes: Long get() = file.length()
 }
+
+const val MMPROJ_PREFIX = "mmproj-"
 
 /** A model the app suggests downloading from Hugging Face. */
 data class CatalogModel(
@@ -21,11 +26,38 @@ data class CatalogModel(
     val fileName: String,
     val sizeBytes: Long,
     val blurb: String,
+    val mmprojFile: String? = null,   // projector file name in the same repo (vision models)
+    val mmprojBytes: Long = 0,
 ) {
     val url: String get() = "https://huggingface.co/$repo/resolve/main/$fileName?download=true"
+    val mmprojUrl: String? get() = mmprojFile?.let { "https://huggingface.co/$repo/resolve/main/$it?download=true" }
+    val isVision: Boolean get() = mmprojFile != null
+    val totalBytes: Long get() = sizeBytes + mmprojBytes
 }
 
 val CATALOG = listOf(
+    CatalogModel(
+        id = "smolvlm-500m",
+        name = "SmolVLM 500M",
+        maker = "Hugging Face",
+        repo = "ggml-org/SmolVLM-500M-Instruct-GGUF",
+        fileName = "SmolVLM-500M-Instruct-Q8_0.gguf",
+        sizeBytes = 436_800_000L,
+        blurb = "Sees images. Tiny, so it's fast. Great for trying image chat.",
+        mmprojFile = "mmproj-SmolVLM-500M-Instruct-Q8_0.gguf",
+        mmprojBytes = 108_800_000L,
+    ),
+    CatalogModel(
+        id = "smolvlm2-2.2b",
+        name = "SmolVLM2 2.2B",
+        maker = "Hugging Face",
+        repo = "ggml-org/SmolVLM2-2.2B-Instruct-GGUF",
+        fileName = "SmolVLM2-2.2B-Instruct-Q4_K_M.gguf",
+        sizeBytes = 1_100_000_000L,
+        blurb = "Sees images and reads text in them. Better answers, needs more memory.",
+        mmprojFile = "mmproj-SmolVLM2-2.2B-Instruct-Q8_0.gguf",
+        mmprojBytes = 592_500_000L,
+    ),
     CatalogModel(
         id = "qwen2.5-0.5b",
         name = "Qwen 2.5 0.5B",

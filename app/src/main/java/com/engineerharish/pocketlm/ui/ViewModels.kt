@@ -15,6 +15,7 @@ import com.engineerharish.pocketlm.data.SettingsRepository
 import com.engineerharish.pocketlm.data.deviceRamBytes
 import com.engineerharish.pocketlm.engine.ChatTurn
 import com.engineerharish.pocketlm.engine.GenEvent
+import com.engineerharish.pocketlm.engine.LlamaBridge
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -40,6 +41,7 @@ data class UiMessage(
     val text: String,
     val stats: String? = null,
     val streaming: Boolean = false,
+    val image: ByteArray? = null,   // small JPEG of an attached picture
 )
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
@@ -62,6 +64,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private var job: Job? = null
     private var nextId = 1L
+
+    private val _pendingImage = MutableStateFlow<ByteArray?>(null)
+    val pendingImage: StateFlow<ByteArray?> = _pendingImage.asStateFlow()
+
+    /** Reads a picture the user chose, shrinks it so the phone can handle it, and attaches it to the next message. */
+    fun attachImage(uri: Uri) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val bytes = runCatching { shrinkImage(getApplication(), uri) }.getOrNull()
+            if (bytes == null) _notices.tryEmit("Couldn't open that picture.") else _pendingImage.value = bytes
+        }
+    }
+
+    fun clearImage() {
+        _pendingImage.value = null
+    }
+
+    /** Pick a vision model (or tell the user how to get one) when they tap the image button. */
+    fun canUseImages(): Boolean = (c.session.state.value as? LoadState.Ready)?.vision == true
 
     init {
         viewModelScope.launch { c.models.refresh() }
@@ -87,10 +107,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun send() {
-        val text = _draft.value.trim()
+        val image = _pendingImage.value
+        val text = _draft.value.trim().ifEmpty { if (image != null) "Describe this picture." else "" }
         if (text.isEmpty() || _generating.value) return
-        _messages.update { it + UiMessage(nextId++, Role.User, text) }
+        _messages.update { it + UiMessage(nextId++, Role.User, text, image = image) }
         _draft.value = ""
+        _pendingImage.value = null
         generate()
     }
 
@@ -103,6 +125,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         stop()
         c.speaker.stop()
         _messages.value = emptyList()
+        _pendingImage.value = null
     }
 
     /** Ask again: drop this reply (and anything after it) and generate a new one. */
@@ -181,13 +204,22 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private fun buildTurns(ms: ModelSettings, model: LocalModel): List<ChatTurn> {
         val budgetChars = (ms.contextLength - ms.maxTokens).coerceAtLeast(256) * 3
         val history = _messages.value.filter { !it.streaming }
+        val vision = (c.session.state.value as? LoadState.Ready)?.vision == true
+        val lastImageId = if (vision) history.lastOrNull { it.image != null }?.id else null
         val picked = ArrayDeque<ChatTurn>()
         var used = ms.systemPrompt.length
         for (m in history.asReversed()) {
             val text = if (m.role == Role.Assistant) splitThinking(m.text).answer else m.text
             if (picked.isNotEmpty() && used + text.length > budgetChars) break
             used += text.length
-            picked.addFirst(ChatTurn(if (m.role == Role.User) "user" else "assistant", text))
+            val withImage = m.id == lastImageId
+            picked.addFirst(
+                ChatTurn(
+                    if (m.role == Role.User) "user" else "assistant",
+                    if (withImage) "${LlamaBridge.MEDIA_MARKER}\n$text" else text,
+                    if (withImage) m.image else null,
+                ),
+            )
         }
         // Qwen 3 has a built-in switch to skip thinking.
         if (!ms.thinking && model.fileName.contains("qwen3", ignoreCase = true) && picked.isNotEmpty()) {
@@ -297,6 +329,19 @@ class ModelConfigViewModel(app: Application, handle: SavedStateHandle) : Android
         }
     }
 
+    fun importProjector(uri: Uri, onDone: () -> Unit) {
+        val m = model ?: return
+        viewModelScope.launch {
+            c.models.importProjector(m, uri)
+                .onSuccess {
+                    _notices.tryEmit("Image support added. It turns on next time the model loads.")
+                    if (c.session.isLoaded(m)) c.session.unload()
+                    onDone()
+                }
+                .onFailure { _notices.tryEmit(it.message ?: "Couldn't add that file.") }
+        }
+    }
+
     fun delete(onDone: () -> Unit) {
         val m = model ?: return
         viewModelScope.launch {
@@ -349,4 +394,21 @@ fun splitThinking(text: String): Thinking {
             (text.substring(0, start) + text.substring(end + 8)).trim(),
         )
     }
+}
+
+/** Loads a picture, scales it so the longest side is at most 768 px, and returns it as JPEG bytes. */
+fun shrinkImage(context: android.content.Context, uri: Uri, maxSide: Int = 768): ByteArray? {
+    val resolver = context.contentResolver
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    val bmp = resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) } ?: return null
+    val scale = maxSide.toFloat() / maxOf(bmp.width, bmp.height)
+    val out = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true) else bmp
+    val stream = java.io.ByteArrayOutputStream()
+    out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, stream)
+    return stream.toByteArray()
 }

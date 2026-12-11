@@ -31,5 +31,17 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(llama)
 
+# Vision support (llama.cpp's "mtmd"). Built from source here so we skip its command-line tool.
+set(MTMD_DIR ${llama_SOURCE_DIR}/tools/mtmd)
+add_library(mtmd STATIC
+    ${MTMD_DIR}/mtmd.cpp
+    ${MTMD_DIR}/mtmd-audio.cpp
+    ${MTMD_DIR}/clip.cpp
+    ${MTMD_DIR}/mtmd-helper.cpp)
+target_include_directories(mtmd PUBLIC ${MTMD_DIR} PRIVATE ${llama_SOURCE_DIR} ${llama_SOURCE_DIR}/vendor)
+target_link_libraries(mtmd PUBLIC ggml llama)
+target_compile_features(mtmd PRIVATE cxx_std_17)
+target_compile_options(mtmd PRIVATE -Wno-cast-qual)
+
 add_library(pocketlm SHARED llama_jni.cpp)
-target_link_libraries(pocketlm PRIVATE llama android log)
+target_link_libraries(pocketlm PRIVATE mtmd llama android log)

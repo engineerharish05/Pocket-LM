@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ fun ModelDetailScreen(
     val load by vm.loadState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
+    var refresh by remember { mutableStateOf(0) }
     val model = vm.model
 
     LaunchedEffect(Unit) {
@@ -98,6 +100,33 @@ fun ModelDetailScreen(
                 ModelSettings.CONTEXT_OPTIONS.indexOf(s.contextLength).coerceAtLeast(0),
                 { i -> vm.update { it.copy(contextLength = ModelSettings.CONTEXT_OPTIONS[i]) } },
             )
+
+            SectionLabel("Image chat")
+            val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+            ) { uri -> if (uri != null) vm.importProjector(uri) { refresh++ } }
+            NeoCard(Modifier.fillMaxWidth()) {
+                key(refresh) {
+                    if (model.canSeeImages) {
+                        Text("Can see pictures", style = MaterialTheme.typography.titleMedium)
+                        Text("Use the picture button in Chat.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
+                    } else {
+                        Text("Text only", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "To chat about pictures, pick a vision model from Get more, or add this model's image file (its mmproj .gguf).",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Neo.InkSoft,
+                        )
+                        NeoButton(
+                            "Add image file",
+                            onClick = { picker.launch(arrayOf("*/*")) },
+                            color = Neo.Card,
+                            small = true,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            }
 
             SectionLabel("Speed")
             NeoCard(Modifier.fillMaxWidth(), contentPadding = 10.dp) {

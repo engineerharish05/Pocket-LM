@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "llama.h"
+#include "mtmd.h"
+#include "mtmd-helper.h"
 
 #define TAG "PocketLM"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -21,6 +23,7 @@ namespace {
 struct Session {
     llama_model *model = nullptr;
     llama_context *ctx = nullptr;
+    mtmd_context *mtmd = nullptr;  // set when an image projector (mmproj) is loaded
     const llama_vocab *vocab = nullptr;
     std::vector<llama_token> cached;  // tokens currently in the KV cache
     int n_ctx = 0;
@@ -123,9 +126,27 @@ JNIEXPORT void JNICALL
 Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeFree(JNIEnv *, jobject, jlong handle) {
     Session *s = from_handle(handle);
     if (!s) return;
+    if (s->mtmd) mtmd_free(s->mtmd);
     if (s->ctx) llama_free(s->ctx);
     if (s->model) llama_model_free(s->model);
     delete s;
+}
+
+// Loads the image projector file that goes with the model. Returns true if the model can now see images.
+JNIEXPORT jboolean JNICALL
+Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeLoadVision(
+        JNIEnv *env, jobject, jlong handle, jstring jpath, jint n_threads) {
+    Session *s = from_handle(handle);
+    if (!s) return JNI_FALSE;
+    if (s->mtmd) { mtmd_free(s->mtmd); s->mtmd = nullptr; }
+    const char *path = env->GetStringUTFChars(jpath, nullptr);
+    mtmd_context_params mp = mtmd_context_params_default();
+    mp.use_gpu = false;
+    mp.n_threads = n_threads;
+    s->mtmd = mtmd_init_from_file(path, s->model, mp);
+    env->ReleaseStringUTFChars(jpath, path);
+    if (!s->mtmd) LOGE("Failed to load image projector");
+    return s->mtmd != nullptr ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jbyteArray JNICALL
@@ -191,12 +212,42 @@ JNIEXPORT jint JNICALL
 Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeGenerate(
         JNIEnv *env, jobject, jlong handle, jbyteArray jprompt,
         jfloat temperature, jfloat top_p, jint top_k, jfloat repeat_penalty,
-        jint max_tokens, jint seed, jobject callback) {
+        jint max_tokens, jint seed, jbyteArray jimage, jobject callback) {
     Session *s = from_handle(handle);
     if (!s) return ERR_DECODE;
 
     const std::string prompt = bytes_to_string(env, jprompt);
 
+    llama_memory_t mem = llama_get_memory(s->ctx);
+    const std::string image = bytes_to_string(env, jimage);
+
+    if (!image.empty() && s->mtmd) {
+        // Prompt contains the media marker once; the image is encoded and fed in with the text.
+        mtmd_bitmap *bmp = mtmd_helper_bitmap_init_from_buf(
+                s->mtmd, reinterpret_cast<const unsigned char *>(image.data()), image.size());
+        if (!bmp) return ERR_TOKENIZE;
+        mtmd_input_chunks *chunks = mtmd_input_chunks_init();
+        mtmd_input_text it{prompt.c_str(), true, true};
+        const mtmd_bitmap *bitmaps[1] = {bmp};
+        int32_t rc = mtmd_tokenize(s->mtmd, chunks, &it, bitmaps, 1);
+        mtmd_bitmap_free(bmp);
+        if (rc != 0) { mtmd_input_chunks_free(chunks); return ERR_TOKENIZE; }
+        if (static_cast<int>(mtmd_helper_get_n_tokens(chunks)) + 8 > s->n_ctx) {
+            mtmd_input_chunks_free(chunks);
+            return ERR_TOO_LONG;
+        }
+        llama_memory_clear(mem, true);
+        llama_pos n_past = 0;
+        rc = mtmd_helper_eval_chunks(s->mtmd, s->ctx, chunks, 0, 0, s->n_batch, true, &n_past);
+        mtmd_input_chunks_free(chunks);
+        if (rc != 0) {
+            llama_memory_clear(mem, true);
+            s->cached.clear();
+            return ERR_DECODE;
+        }
+        // Placeholder entries (-1) so the next text-only turn never reuses this cache.
+        s->cached.assign(static_cast<size_t>(n_past), static_cast<llama_token>(-1));
+    } else {
     // Tokenize the whole conversation.
     int n_prompt = -llama_tokenize(s->vocab, prompt.data(), static_cast<int32_t>(prompt.size()), nullptr, 0, true, true);
     if (n_prompt <= 0) return ERR_TOKENIZE;
@@ -211,7 +262,6 @@ Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeGenerate(
     while (n_keep < s->cached.size() && n_keep < tokens.size() && s->cached[n_keep] == tokens[n_keep]) n_keep++;
     if (n_keep == tokens.size()) n_keep--;  // always evaluate at least one token to get fresh logits
 
-    llama_memory_t mem = llama_get_memory(s->ctx);
     if (!llama_memory_seq_rm(mem, 0, static_cast<llama_pos>(n_keep), -1)) {
         llama_memory_clear(mem, true);
         n_keep = 0;
@@ -228,6 +278,7 @@ Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeGenerate(
         }
         s->cached.insert(s->cached.end(), tokens.begin() + static_cast<long>(i), tokens.begin() + static_cast<long>(i + n));
     }
+    }  // end of text-only path
 
     // Sampler chain: repeat penalty -> top-k -> top-p -> temperature -> pick.
     llama_sampler *smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());

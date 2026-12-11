@@ -31,7 +31,7 @@ class ModelRepository(private val context: Context) {
     /** Rescans the models folder and download progress. Safe to call often. */
     suspend fun refresh() = withContext(Dispatchers.IO) {
         pollDownloads()
-        _models.value = dir.listFiles { f -> f.isFile && f.name.endsWith(".gguf", ignoreCase = true) }
+        _models.value = dir.listFiles { f -> f.isFile && f.name.endsWith(".gguf", ignoreCase = true) && !f.name.startsWith(MMPROJ_PREFIX) }
             ?.sortedBy { it.name.lowercase() }
             ?.map { LocalModel(it) }
             ?: emptyList()
@@ -43,14 +43,34 @@ class ModelRepository(private val context: Context) {
     fun totalBytes(): Long = _models.value.sumOf { it.sizeBytes }
 
     fun startDownload(model: CatalogModel, wifiOnly: Boolean): Long {
-        val request = DownloadManager.Request(Uri.parse(model.url))
-            .setTitle(model.fileName)
+        val id = enqueue(model.url, model.fileName, wifiOnly)
+        // Vision models come with a second file (the image projector), saved next to the model.
+        model.mmprojUrl?.let { enqueue(it, MMPROJ_PREFIX + model.fileName, wifiOnly) }
+        return id
+    }
+
+    private fun enqueue(url: String, name: String, wifiOnly: Boolean): Long {
+        val request = DownloadManager.Request(Uri.parse(url))
+            .setTitle(name)
             .setDescription("Model download")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalFilesDir(context, "models", model.fileName + PART_SUFFIX)
+            .setDestinationInExternalFilesDir(context, "models", name + PART_SUFFIX)
             .setAllowedOverMetered(!wifiOnly)
             .setAllowedOverRoaming(false)
         return downloadManager.enqueue(request)
+    }
+
+    /** Adds an image projector file the user picked, linking it to [model]. */
+    suspend fun importProjector(model: LocalModel, uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val target = File(dir, MMPROJ_PREFIX + model.fileName)
+            val input = context.contentResolver.openInputStream(uri) ?: error("Couldn't open that file.")
+            input.use { inp ->
+                val magic = ByteArray(4)
+                require(inp.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF") { "That file isn't a GGUF file." }
+                target.outputStream().use { out -> out.write(magic); inp.copyTo(out, 1 shl 20) }
+            }
+        }
     }
 
     fun cancelDownload(id: Long) {
@@ -116,6 +136,7 @@ class ModelRepository(private val context: Context) {
 
     suspend fun delete(model: LocalModel) = withContext(Dispatchers.IO) {
         model.file.delete()
+        model.mmproj?.delete()
         refresh()
     }
 
