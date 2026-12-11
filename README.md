@@ -1,44 +1,83 @@
 # Pocket LM
 
-Run open-source AI models on your Android phone, fully offline, with a simple neubrutalist UI.
+Run open-source AI models on your Android phone, fully offline, with a simple neubrutalist UI (cream, thick borders, hard shadows).
 
-**Status:** Phase 2. Runs on-device through [llama.cpp](https://github.com/ggml-org/llama.cpp).
+Chat with text or pictures, keep your own characters, and download models straight from Hugging Face. After the first download, nothing you type leaves your phone.
 
-## What works now
-- Chat with any GGUF model, streamed word by word, with stop, retry, edit, copy and read aloud
-- "Thinking" models (Qwen 3, DeepSeek R1) show their thoughts in a fold-out chip
-- Voice typing with the phone's built-in speech recogniser
-- Models tab: starter models from Hugging Face (download keeps going in the background), import any `.gguf` file, delete
-- Per-model settings: personality, creativity, reply length, memory length, temperature, top-p, top-k, repeat penalty, threads
-- App settings: offline only, read replies aloud, Wi-Fi-only downloads, default model, storage
+Built with Kotlin, Jetpack Compose and [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
-## Also working now
-Image chat (vision models), Characters and store, Hugging Face search, Benchmark, Prompt Lab,
-Audio Scribe, Skills (date, calculator, Wikipedia), Phone actions, Tiny Garden, LoRA fine-tune adapters.
+## Install the app
 
-## Still to do
-GPU acceleration (Vulkan), letting the AI trigger phone actions itself, loading skills from a URL.
+1. On your phone, open this repo's **Releases** page and the release called **Latest test build**.
+2. Download `app-release.apk` and open it. Allow installs from your browser if Android asks.
+3. Open **Pocket LM**, go to **Models, Get more** and download **Qwen 2.5 0.5B** (about 490 MB). It is the fastest, so it is a good first test.
 
-## Get the app
-Every push to `main` builds an APK with GitHub Actions.
-Open the repo's **Releases** page on your phone and download the APK from **Latest test build**.
+New builds install over old ones and keep your downloaded models. Every push to `main` rebuilds the APK automatically.
 
-Test builds are signed with a throwaway key in `app/signing/`, so new builds install over old ones
-and keep your models. Use a private key for a Play Store release.
+**Needs:** Android 9 or newer on a 64-bit phone (almost every phone since 2018). 4 GB of RAM is fine for small models; 8 GB or more suits bigger ones.
+
+## What it does
+
+| Area | Features |
+|---|---|
+| **Chat** | Streamed replies, stop, retry, edit, copy, read aloud, voice typing, model switcher in the header, thinking models show their thoughts in a fold-out chip |
+| **Image chat** | Attach a photo and ask about it with vision models (SmolVLM, or any model plus its mmproj file) |
+| **Models** | Four starter models with "Runs well / Might be slow / Too big" labels, Hugging Face GGUF search, import any `.gguf` file, background downloads, delete |
+| **Model setup** | Memory length, personality, creativity, reply length, thinking on/off, temperature, Top-P, Top-K, repeat penalty, max tokens, CPU threads, reset |
+| **Fine-tune** | Add LoRA adapters (`.gguf`) per model and set each one's strength |
+| **Characters** | Create assistant or roleplay personas, six ready-made ones in the store, first message on new chats |
+| **Tools** | Prompt Lab, Benchmark, Audio Scribe (speech to text and translate), Skills (date and time, calculator, Wikipedia), Phone actions (timer, alarm, dialer, maps, settings), Tiny Garden game |
+| **Settings** | Offline only, read replies aloud, Wi-Fi-only downloads, default model, storage |
+
+### Starter models
+
+| Model | Size | Notes |
+|---|---|---|
+| Qwen 2.5 0.5B | 490 MB | Tiny and very fast |
+| Gemma 3 1B | 806 MB | Friendly all-rounder |
+| Llama 3.2 1B | 808 MB | Everyday chat and summaries |
+| Qwen 3 1.7B | 1.1 GB | Thinks before answering |
+| SmolVLM 500M | 545 MB | Sees images, tiny |
+| SmolVLM2 2.2B | 1.7 GB | Sees images, better answers |
+
+## Not done yet
+
+- GPU acceleration (Vulkan). The "Use GPU" switch is greyed out.
+- Letting the AI trigger phone actions by itself.
+- Loading skills from a web link.
+- Benchmark history across sessions.
+- Exporting chats for training.
 
 ## Project layout
+
 ```
-app/src/main/cpp/          llama.cpp JNI bridge (C++), llama.cpp is fetched at build time
-app/src/main/java/.../
-  engine/                  LlamaBridge (JNI) + LlamaEngine (background thread, token stream)
-  data/                    model files, downloads, settings, loaded-model session, text-to-speech
-  ui/                      navigation, view models, theme, neubrutalist components, screens
+app/src/main/cpp/            llama.cpp JNI bridge (C++). llama.cpp is fetched at build time.
+app/src/main/java/com/engineerharish/pocketlm/
+  engine/                    LlamaBridge (JNI) and LlamaEngine (background thread, token stream)
+  data/                      model files, downloads, settings, characters, skills, Hugging Face client
+  ui/                        navigation, view models, theme, neubrutalist components
+  ui/screens/                Chat, Models, Model setup, Tools, Characters, Settings and tool screens
+.github/workflows/build.yml  builds the APK and publishes it to Releases
 ```
 
 ## Build it yourself
-Needs Android Studio (or the SDK) with NDK 27.2.12479018 and CMake 3.22.1.
+
+You need Android Studio (or the Android SDK), JDK 17, NDK `27.2.12479018` and CMake `3.22.1`.
+
 ```
 ./gradlew assembleRelease
 ```
-The first build downloads and compiles llama.cpp, so it takes a while.
-Only `arm64-v8a` phones are supported (almost every phone from 2018 onwards).
+
+The APK appears in `app/build/outputs/apk/release/`. The first build downloads and compiles llama.cpp, so it takes several minutes. To change the llama.cpp version, edit `LLAMA_CPP_TAG` in `app/src/main/cpp/CMakeLists.txt`.
+
+## Signing
+
+Test builds are signed with a throwaway key in `app/signing/`. It is public, so do not use it for a Play Store release. Create your own key and update `signingConfigs` in `app/build.gradle.kts` first.
+
+## Privacy
+
+Chats, models and settings stay on the device. The app uses the internet only to download models, search Hugging Face, and the optional Wikipedia skill. Turn on **Offline only** in Settings to block all of it.
+
+## Credits
+
+Inspired by PocketPal AI and Google AI Edge Gallery. Models belong to their makers and are licensed separately; check each model's page on Hugging Face.
