@@ -46,6 +46,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val c = app.container
 
     val loadState: StateFlow<LoadState> = c.session.state
+    val models: StateFlow<List<LocalModel>> = c.models.models
 
     private val _messages = MutableStateFlow<List<UiMessage>>(emptyList())
     val messages: StateFlow<List<UiMessage>> = _messages.asStateFlow()
@@ -61,6 +62,25 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private var job: Job? = null
     private var nextId = 1L
+
+    init {
+        viewModelScope.launch { c.models.refresh() }
+    }
+
+    /** Load a different model from the chat header. The chat stays. */
+    fun switchModel(model: LocalModel) {
+        if (_generating.value) {
+            _notices.tryEmit("Wait for the reply to finish, or tap stop.")
+            return
+        }
+        viewModelScope.launch {
+            if (!c.session.load(model)) _notices.tryEmit("Couldn't load ${model.displayName}.")
+        }
+    }
+
+    fun refreshModels() {
+        viewModelScope.launch { c.models.refresh() }
+    }
 
     fun setDraft(text: String) {
         _draft.value = text
@@ -139,10 +159,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun ensureModel(): LoadState.Ready? {
-        (c.session.state.value as? LoadState.Ready)?.let { return it }
         c.models.refresh()
+        // Keep the current model if there is one; load() reloads it only if its memory settings changed.
+        val current = (c.session.state.value as? LoadState.Ready)?.model?.let { c.models.find(it.fileName) }
         val s = c.settings.app.first()
-        val pick = listOfNotNull(s.defaultModel, s.lastModel).firstNotNullOfOrNull { c.models.find(it) }
+        val pick = current
+            ?: listOfNotNull(s.defaultModel, s.lastModel).firstNotNullOfOrNull { c.models.find(it) }
             ?: c.models.models.value.firstOrNull()
         if (pick == null) {
             _notices.tryEmit("No model yet. Get one from the Models tab first.")
@@ -205,7 +227,12 @@ class ModelsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun download(model: CatalogModel) {
         viewModelScope.launch {
-            val wifiOnly = c.settings.app.first().wifiOnlyDownloads
+            val app = c.settings.app.first()
+            if (app.offlineOnly) {
+                _notices.tryEmit("Offline only is on. Turn it off in Settings to download models.")
+                return@launch
+            }
+            val wifiOnly = app.wifiOnlyDownloads
             runCatching { c.models.startDownload(model, wifiOnly) }
                 .onSuccess { _notices.tryEmit("Downloading ${model.name}. You can leave the app.") }
                 .onFailure { _notices.tryEmit("Couldn't start the download.") }

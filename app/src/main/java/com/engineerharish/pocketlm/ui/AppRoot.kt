@@ -117,7 +117,11 @@ fun AppRoot() {
                 ModelDetailScreen(
                     onBack = { nav.popBackStack() },
                     onMoreSettings = { nav.navigate(Routes.modelSettings(it)) },
-                    onStartChat = { nav.openTab(Routes.CHAT) },
+                    onStartChat = {
+                        // Leave the model pages so the Models tab opens on its list next time.
+                        nav.popBackStack(Routes.MODELS, inclusive = false)
+                        nav.openTab(Routes.CHAT)
+                    },
                 )
             }
             composable(Routes.MODEL_SETTINGS, arguments = nameArg) {
@@ -126,7 +130,10 @@ fun AppRoot() {
         }
         // Hide the tab bar while typing so the keyboard has room.
         if (!WindowInsets.isImeVisible) {
-            BottomBar(currentTab) { nav.openTab(it) }
+            BottomBar(currentTab) { tab ->
+                // Tapping the tab you're already on takes you back to its first page.
+                if (tab == currentTab) nav.popBackStack(tab, inclusive = false) else nav.openTab(tab)
+            }
         }
     }
 }

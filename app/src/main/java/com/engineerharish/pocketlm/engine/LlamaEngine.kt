@@ -32,7 +32,7 @@ sealed interface GenEvent {
  */
 class LlamaEngine {
     private val dispatcher = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "llama-engine").apply { priority = Thread.MAX_PRIORITY }
+        Thread(r, "llama-engine")
     }.asCoroutineDispatcher()
 
     private var handle = 0L

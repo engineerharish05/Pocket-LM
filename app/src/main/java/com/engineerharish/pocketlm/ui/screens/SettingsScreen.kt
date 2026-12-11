@@ -58,7 +58,7 @@ fun SettingsScreen(onOpenModels: () -> Unit, vm: SettingsViewModel = viewModel()
             NeoCard(Modifier.fillMaxWidth(), contentPadding = 10.dp) {
                 NeoToggleRow(
                     "Offline only",
-                    "Turns off web features. Downloads you start still work.",
+                    "Blocks all internet use, including model downloads.",
                     s.offlineOnly,
                     vm::setOffline,
                 )

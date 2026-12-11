@@ -14,7 +14,7 @@ import org.json.JSONObject
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
 data class AppSettings(
-    val offlineOnly: Boolean = true,
+    val offlineOnly: Boolean = false,
     val readAloud: Boolean = false,
     val wifiOnlyDownloads: Boolean = false,
     val defaultModel: String? = null,
@@ -87,7 +87,7 @@ class SettingsRepository(private val context: Context) {
 
     val app: Flow<AppSettings> = context.dataStore.data.map { p ->
         AppSettings(
-            offlineOnly = p[Keys.OFFLINE] ?: true,
+            offlineOnly = p[Keys.OFFLINE] ?: false,
             readAloud = p[Keys.READ_ALOUD] ?: false,
             wifiOnlyDownloads = p[Keys.WIFI_ONLY] ?: false,
             defaultModel = p[Keys.DEFAULT_MODEL]?.takeIf { it.isNotBlank() },

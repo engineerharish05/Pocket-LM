@@ -42,6 +42,8 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -72,6 +74,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.engineerharish.pocketlm.data.LoadState
+import com.engineerharish.pocketlm.data.LocalModel
+import com.engineerharish.pocketlm.data.formatBytes
 import com.engineerharish.pocketlm.ui.ChatViewModel
 import com.engineerharish.pocketlm.ui.Role
 import com.engineerharish.pocketlm.ui.UiMessage
@@ -94,6 +98,7 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
     val generating by vm.generating.collectAsStateWithLifecycle()
     val load by vm.loadState.collectAsStateWithLifecycle()
     val draft by vm.draft.collectAsStateWithLifecycle()
+    val models by vm.models.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val listState = rememberLazyListState()
@@ -101,9 +106,11 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
     LaunchedEffect(Unit) {
         vm.notices.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
-    // Keep the newest text in view while the reply streams in.
+    // Follow the reply as it streams in, unless you've scrolled up to read something.
     LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
-        if (messages.isNotEmpty()) listState.scrollToItem(messages.lastIndex, 100_000)
+        if (messages.isEmpty()) return@LaunchedEffect
+        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+        if (lastVisible >= messages.lastIndex - 1) listState.scrollToItem(messages.lastIndex, 100_000)
     }
 
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -112,11 +119,22 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        ChatHeader(load, onModel = onOpenModels, onNew = vm::newChat)
+        ChatHeader(
+            load = load,
+            models = models,
+            onPick = vm::switchModel,
+            onOpenMenu = vm::refreshModels,
+            onManage = onOpenModels,
+            onNew = vm::newChat,
+            onCharacter = {
+                Toast.makeText(context, "Characters are coming in the next update.", Toast.LENGTH_SHORT).show()
+            },
+        )
 
         if (messages.isEmpty()) {
             EmptyChat(
                 load = load,
+                hasModels = models.isNotEmpty(),
                 onOpenModels = onOpenModels,
                 onSuggestion = vm::setDraft,
                 modifier = Modifier.weight(1f),
@@ -172,7 +190,16 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
 }
 
 @Composable
-private fun ChatHeader(load: LoadState, onModel: () -> Unit, onNew: () -> Unit) {
+private fun ChatHeader(
+    load: LoadState,
+    models: List<LocalModel>,
+    onPick: (LocalModel) -> Unit,
+    onOpenMenu: () -> Unit,
+    onManage: () -> Unit,
+    onNew: () -> Unit,
+    onCharacter: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
     val (label, dot) = when (load) {
         LoadState.Idle -> "Pick a model" to Neo.Line
         is LoadState.Loading -> "Loading ${load.name}…" to Neo.Yellow
@@ -189,17 +216,22 @@ private fun ChatHeader(load: LoadState, onModel: () -> Unit, onNew: () -> Unit) 
         Box(
             Modifier
                 .size(50.dp)
-                .neo(Neo.Pink, radius = 25.dp, shadow = 3.dp),
+                .neo(Neo.Pink, radius = 25.dp, shadow = 3.dp)
+                .clickable(role = SemanticsRole.Button, onClick = onCharacter),
             contentAlignment = Alignment.Center,
         ) {
             Text("AI", fontWeight = FontWeight.Black)
         }
+        Box(Modifier.weight(1f)) {
         Row(
             Modifier
-                .weight(1f)
+                .fillMaxWidth()
                 .heightIn(min = 50.dp)
                 .neo(radius = 12.dp, shadow = 3.dp)
-                .clickable(role = SemanticsRole.Button, onClick = onModel)
+                .clickable(role = SemanticsRole.Button) {
+                    onOpenMenu()
+                    menuOpen = true
+                }
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -220,6 +252,38 @@ private fun ChatHeader(load: LoadState, onModel: () -> Unit, onNew: () -> Unit) 
             )
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Neo.Ink)
         }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = Neo.Card) {
+            if (models.isEmpty()) {
+                DropdownMenuItem(text = { Text("No models on this phone yet") }, onClick = {}, enabled = false)
+            }
+            models.forEach { m ->
+                val current = (load as? LoadState.Ready)?.model?.file == m.file
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(m.displayName, fontWeight = if (current) FontWeight.Black else FontWeight.SemiBold)
+                            Text(
+                                if (current) "In use" else formatBytes(m.sizeBytes),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Neo.InkSoft,
+                            )
+                        }
+                    },
+                    onClick = {
+                        menuOpen = false
+                        if (!current) onPick(m)
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("Get or manage models…", fontWeight = FontWeight.Bold) },
+                onClick = {
+                    menuOpen = false
+                    onManage()
+                },
+            )
+        }
+        }
         NeoIconButton(Icons.Filled.Add, "New chat", onNew, color = Neo.Yellow)
     }
 }
@@ -228,6 +292,7 @@ private fun ChatHeader(load: LoadState, onModel: () -> Unit, onNew: () -> Unit) 
 @Composable
 private fun EmptyChat(
     load: LoadState,
+    hasModels: Boolean,
     onOpenModels: () -> Unit,
     onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -245,7 +310,14 @@ private fun EmptyChat(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 6.dp),
             )
-            if (load !is LoadState.Ready) {
+            if (load !is LoadState.Ready && hasModels) {
+                Text(
+                    "Your model loads when you send your first message. Tap the model name above to switch.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+            if (!hasModels) {
                 NeoButton(
                     "Get a model",
                     onClick = onOpenModels,
@@ -372,7 +444,7 @@ private fun Composer(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        NeoIconButton(Icons.Outlined.Image, "Add image", onImage)
+        NeoIconButton(Icons.Outlined.Image, "Add image (coming soon)", onImage, color = Neo.Line)
         Box(
             Modifier
                 .weight(1f)
