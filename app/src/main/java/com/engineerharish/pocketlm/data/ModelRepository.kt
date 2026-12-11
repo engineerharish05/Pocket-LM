@@ -70,6 +70,7 @@ class ModelRepository(private val context: Context) {
                 require(inp.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF") { "That file isn't a GGUF file." }
                 target.outputStream().use { out -> out.write(magic); inp.copyTo(out, 1 shl 20) }
             }
+            Unit
         }
     }
 
