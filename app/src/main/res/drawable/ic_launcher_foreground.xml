@@ -1,16 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pocket LM logo "Chip Bubble": a chat bubble shaped like a microchip. Drawn on a 200-unit grid, scaled into the 108dp adaptive-icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- hard shadow -->
-    <path android:fillColor="#111111" android:pathData="M37,37h40v40h-40z" />
-    <!-- chip body -->
-    <path android:fillColor="#FFD43B" android:strokeColor="#111111" android:strokeWidth="3"
-        android:pathData="M33,33h40v40h-40z" />
-    <!-- chip core -->
-    <path android:fillColor="#111111" android:pathData="M45,45h16v16h-16z" />
-    <!-- pins -->
-    <path android:fillColor="#111111"
-        android:pathData="M41,27h3v6h-3zM51.5,27h3v6h-3zM62,27h3v6h-3zM41,73h3v6h-3zM51.5,73h3v6h-3zM62,73h3v6h-3zM27,41h6v3h-6zM27,51.5h6v3h-6zM27,62h6v3h-6zM73,41h6v3h-6zM73,51.5h6v3h-6zM73,62h6v3h-6z" />
+    <group
+        android:scaleX="0.4"
+        android:scaleY="0.4"
+        android:translateX="15.6"
+        android:translateY="15.6">
+        <!-- chip pins -->
+        <path
+            android:fillColor="#111111"
+            android:pathData="M62,22h12v18h-12zM90,22h12v18h-12zM118,22h12v18h-12zM110,136h12v18h-12zM132,136h12v18h-12zM22,62h18v12h-18zM22,92h18v12h-18zM152,62h18v12h-18zM152,92h18v12h-18z" />
+        <!-- hard shadow -->
+        <path
+            android:fillColor="#111111"
+            android:pathData="M66,48H142Q160,48 160,66V126Q160,144 142,144H100L72,170V144H66Q48,144 48,126V66Q48,48 66,48Z" />
+        <!-- bubble -->
+        <path
+            android:fillColor="#FFD43B"
+            android:strokeColor="#111111"
+            android:strokeWidth="6"
+            android:strokeLineJoin="round"
+            android:pathData="M58,40H134Q152,40 152,58V118Q152,136 134,136H92L64,162V136H58Q40,136 40,118V58Q40,40 58,40Z" />
+        <!-- L -->
+        <path
+            android:fillColor="#111111"
+            android:pathData="M59,71h11v24h17v9h-28z" />
+        <!-- M -->
+        <path
+            android:fillColor="#111111"
+            android:pathData="M93,104V71h11l9,14l9,-14h11v33h-10v-17l-10,15l-10,-15v17z" />
+    </group>
 </vector>
