@@ -28,11 +28,7 @@ private const val REPO = "https://github.com/engineerharish05/Pocket-LM"
 @Composable
 fun AboutScreen(onBack: () -> Unit, onHelp: () -> Unit, onShowWelcome: () -> Unit) {
     val ctx = LocalContext.current
-    fun open(url: String, settings: Boolean = false) = runCatching {
-        val i = if (settings) Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse(url))
-        else Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
+    fun open(url: String) = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     fun share() = runCatching {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, "Pocket LM: private AI that runs on your phone, free and open source. $REPO")
@@ -55,11 +51,8 @@ fun AboutScreen(onBack: () -> Unit, onHelp: () -> Unit, onShowWelcome: () -> Uni
                     "Files and storage: the app has no storage permission, so it cannot look through your phone. When you import a model or choose a photo, Android's picker opens and the app gets only the one item you pick.\n\n" +
                     "Camera, contacts, location: never used.\n\n" +
                     "This is why Android never shows a permission pop-up for Pocket LM.",
-                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 6.dp),
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp),
                 )
-                NeoButton("Open app permissions", onClick = {
-                    open("package:" + ctx.packageName, settings = true)
-                }, color = Neo.Card, small = true)
             }
 
             NeoCard(Modifier.fillMaxWidth()) {

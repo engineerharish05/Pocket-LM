@@ -121,16 +121,11 @@ fun SettingsScreen(onOpenModels: () -> Unit, onOpenAbout: () -> Unit, vm: Settin
 
             SectionLabel("Permissions")
             NeoCard(Modifier.fillMaxWidth()) {
-                val ctx = androidx.compose.ui.platform.LocalContext.current
                 Text("What this app can access", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Internet: only to download models and for web skills.\nMicrophone: not needed. The mic button opens your phone's own voice typing screen, which has its own permission.\nStorage: not needed. Import opens Android's file picker, and the app gets only the file you pick. It never scans your phone.\nCamera, contacts, location: never used.",
                     style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft, modifier = Modifier.padding(vertical = 6.dp),
                 )
-                NeoButton("Open app permissions", onClick = {
-                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                }, color = Neo.Card, small = true)
             }
 
             SectionLabel("Reset")
