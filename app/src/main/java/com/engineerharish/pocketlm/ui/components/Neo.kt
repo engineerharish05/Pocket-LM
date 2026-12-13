@@ -31,6 +31,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -155,6 +157,9 @@ fun NeoIconButton(
     }
 }
 
+/** Set by the main screen: opens the side menu. Null where there is no side menu. */
+val LocalOpenDrawer = staticCompositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 fun NeoTopBar(
     title: String,
@@ -169,7 +174,9 @@ fun NeoTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val openDrawer = LocalOpenDrawer.current
         if (onBack != null) NeoIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack)
+        else if (openDrawer != null) NeoIconButton(Icons.Filled.Menu, "Menu", openDrawer)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)

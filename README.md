@@ -83,4 +83,4 @@ Chats, models and settings stay on the device. The app uses the internet only to
 
 ## Credits
 
-Inspired by PocketPal AI and Google AI Edge Gallery. Models belong to their makers and are licensed separately; check each model's page on Hugging Face.
+Models belong to their makers and are licensed separately; check each model's page on Hugging Face.

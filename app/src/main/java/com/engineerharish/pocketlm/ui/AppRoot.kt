@@ -2,6 +2,21 @@ package com.engineerharish.pocketlm.ui
 
 import android.app.Activity
 import android.net.Uri
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.HelpOutline
+import com.engineerharish.pocketlm.ui.components.neo
+import com.engineerharish.pocketlm.ui.components.LocalOpenDrawer
+import com.engineerharish.pocketlm.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.DrawerValue
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -157,12 +172,33 @@ private fun MainShell(onShowWelcome: () -> Unit) {
         }
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Neo.Page)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
+    BackHandler(enabled = drawerState.isOpen) { drawerScope.launch { drawerState.close() } }
+    val isRoot = route in listOf(Routes.CHAT, Routes.TOOLS, Routes.MODELS, Routes.SETTINGS)
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = isRoot || drawerState.isOpen,
+        drawerContent = {
+            DrawerContent(currentTab) { dest ->
+                drawerScope.launch { drawerState.close() }
+                when {
+                    dest == Routes.HELP || dest == Routes.ABOUT -> nav.navigate(dest) { launchSingleTop = true }
+                    dest == currentTab && route != dest -> nav.popBackStack(dest, inclusive = false)
+                    dest == currentTab -> Unit
+                    else -> nav.openTab(dest)
+                }
+            }
+        },
     ) {
+    CompositionLocalProvider(LocalOpenDrawer provides { drawerScope.launch { drawerState.open() } }) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Neo.Page)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
         NavHost(nav, startDestination = Routes.CHAT, modifier = Modifier.weight(1f)) {
             composable(Routes.CHAT) {
                 ChatScreen(onOpenModels = { nav.openTab(Routes.MODELS) })
@@ -216,41 +252,50 @@ private fun MainShell(onShowWelcome: () -> Unit) {
                 ModelSettingsScreen(onBack = { nav.popBackStack() })
             }
         }
-        // Hide the tab bar while typing so the keyboard has room.
-        if (!WindowInsets.isImeVisible) {
-            BottomBar(currentTab) { tab ->
-                // Tapping the tab you're already on takes you back to its first page.
-                if (tab == currentTab) nav.popBackStack(tab, inclusive = false) else nav.openTab(tab)
-            }
+    }
         }
     }
 }
 
 @Composable
-private fun BottomBar(current: String, onSelect: (String) -> Unit) {
+private fun DrawerContent(current: String, onSelect: (String) -> Unit) {
+    ModalDrawerSheet(
+        drawerContainerColor = Neo.Page,
+        drawerShape = RectangleShape,
+        modifier = Modifier.width(300.dp).drawBehind {
+            drawLine(Neo.Ink, Offset(size.width, 0f), Offset(size.width, size.height), 3.dp.toPx())
+        },
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(54.dp).neo(color = Neo.Card, radius = 16.dp, shadow = 3.dp), contentAlignment = Alignment.Center) {
+                    Image(painterResource(R.drawable.ic_logo), contentDescription = "Pocket LM", modifier = Modifier.size(34.dp))
+                }
+                Text("Pocket LM", fontSize = 22.sp, fontWeight = FontWeight.Black)
+            }
+            Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(3.dp).background(Neo.Ink))
+            tabs.forEach { tab -> DrawerItem(tab.label, tab.icon, current == tab.route) { onSelect(tab.route) } }
+            Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(3.dp).background(Neo.Ink))
+            DrawerItem("Help", Icons.Outlined.HelpOutline, false) { onSelect(Routes.HELP) }
+            DrawerItem("About", Icons.Outlined.Info, false) { onSelect(Routes.ABOUT) }
+        }
+    }
+}
+
+@Composable
+private fun DrawerItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Neo.Card)
-            .drawBehind { drawLine(Neo.Ink, Offset(0f, 0f), Offset(size.width, 0f), 3.dp.toPx()) }
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .clip(shape)
+            .then(if (selected) Modifier.background(Neo.Yellow).border(2.dp, Neo.Ink, shape) else Modifier)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        tabs.forEach { tab ->
-            val selected = current == tab.route
-            val shape = RoundedCornerShape(12.dp)
-            Column(
-                Modifier
-                    .width(80.dp)
-                    .clip(shape)
-                    .then(if (selected) Modifier.background(Neo.Yellow).border(2.dp, Neo.Ink, shape) else Modifier)
-                    .clickable(role = Role.Tab) { onSelect(tab.route) }
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(tab.icon, contentDescription = null, tint = Neo.Ink)
-                Text(tab.label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Black else FontWeight.SemiBold)
-            }
-        }
+        Icon(icon, contentDescription = null, tint = Neo.Ink)
+        Text(label, fontSize = 17.sp, fontWeight = if (selected) FontWeight.Black else FontWeight.SemiBold)
     }
 }

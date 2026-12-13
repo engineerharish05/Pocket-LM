@@ -42,6 +42,7 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -241,15 +242,15 @@ private fun ChatHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        val openDrawer = com.engineerharish.pocketlm.ui.components.LocalOpenDrawer.current
         Box(
-            Modifier.size(54.dp).neo(color = Neo.Card, radius = 16.dp, shadow = 3.dp),
+            Modifier
+                .size(54.dp)
+                .neo(color = Neo.Card, radius = 16.dp, shadow = 3.dp)
+                .clickable(role = SemanticsRole.Button) { openDrawer?.invoke() },
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painterResource(R.drawable.ic_logo),
-                contentDescription = "Pocket LM",
-                modifier = Modifier.size(34.dp),
-            )
+            Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = Neo.Ink, modifier = Modifier.size(30.dp))
         }
         Box(Modifier.weight(1f)) {
         Row(

@@ -119,8 +119,7 @@ fun AboutScreen(onBack: () -> Unit, onHelp: () -> Unit, onShowWelcome: () -> Uni
                 Text(
                     "• llama.cpp (MIT licence) runs the models, including its multimodal image support.\n" +
                     "• Jetpack Compose, AndroidX and Kotlin libraries (Apache 2.0).\n" +
-                    "• Starter models: Qwen (Alibaba), Gemma (Google, Gemma terms of use), Llama 3.2 (Meta, Llama community licence), SmolVLM (Hugging Face). Each model has its own licence on its Hugging Face page; you are responsible for following it.\n" +
-                    "• Inspired by PocketPal AI and Google AI Edge Gallery.",
+                    "• Starter models: Qwen (Alibaba), Gemma (Google, Gemma terms of use), Llama 3.2 (Meta, Llama community licence), SmolVLM (Hugging Face). Each model has its own licence on its Hugging Face page; you are responsible for following it.",
                     style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp),
                 )
                 NeoButton("Source code on GitHub", onClick = { open(REPO) }, color = Neo.Card, small = true, modifier = Modifier.padding(top = 8.dp))
