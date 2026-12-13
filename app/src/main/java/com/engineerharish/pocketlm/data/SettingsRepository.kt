@@ -17,6 +17,7 @@ data class AppSettings(
     val offlineOnly: Boolean = false,
     val readAloud: Boolean = false,
     val wifiOnlyDownloads: Boolean = false,
+    val saveHistory: Boolean = true,
     val defaultModel: String? = null,
     val lastModel: String? = null,
 )
@@ -90,6 +91,7 @@ class SettingsRepository(private val context: Context) {
         val OFFLINE = booleanPreferencesKey("offline_only")
         val READ_ALOUD = booleanPreferencesKey("read_aloud")
         val WIFI_ONLY = booleanPreferencesKey("wifi_only_downloads")
+        val SAVE_HISTORY = booleanPreferencesKey("save_history")
         val DEFAULT_MODEL = stringPreferencesKey("default_model")
         val LAST_MODEL = stringPreferencesKey("last_model")
         val SKILLS = stringPreferencesKey("skills")
@@ -106,6 +108,7 @@ class SettingsRepository(private val context: Context) {
             offlineOnly = p[Keys.OFFLINE] ?: false,
             readAloud = p[Keys.READ_ALOUD] ?: false,
             wifiOnlyDownloads = p[Keys.WIFI_ONLY] ?: false,
+            saveHistory = p[Keys.SAVE_HISTORY] ?: true,
             defaultModel = p[Keys.DEFAULT_MODEL]?.takeIf { it.isNotBlank() },
             lastModel = p[Keys.LAST_MODEL]?.takeIf { it.isNotBlank() },
         )

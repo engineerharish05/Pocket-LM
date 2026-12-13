@@ -30,7 +30,9 @@ private val FAQ = listOf(
     "How do I add my own model?" to
         "In Models, tap Import .gguf file and choose the file. You can also search Hugging Face from the search bar at the top of Models.",
     "How do I start a new chat?" to
-        "Tap the model name at the top of Chat, then choose New chat.",
+        "Open the menu with the button at the top left, then tap New chat.",
+    "Where are my old chats?" to
+        "Open the menu. Your recent chats are listed there, and All chats shows the full list. You can delete one chat or all of them. Turn off Save chat history in Settings if you don't want chats kept.",
     "Why is it slow, or why does my phone get warm?" to
         "Models run on your phone's own processor, so bigger models are slower and use more battery. Try a smaller model, or lower Memory length on the model's page. Graphics-chip speed-up is not available yet.",
     "Why was an answer wrong?" to

@@ -67,6 +67,7 @@ fun SettingsScreen(onOpenModels: () -> Unit, onOpenAbout: () -> Unit, vm: Settin
             SectionLabel("Chat")
             NeoCard(Modifier.fillMaxWidth(), contentPadding = 10.dp) {
                 NeoToggleRow("Read replies aloud", "Speaks each answer when it's done.", s.readAloud, vm::setReadAloud)
+                NeoToggleRow("Save chat history", "Keeps your chats on this phone so you can open them later. Turn off to save nothing.", s.saveHistory, vm::setSaveHistory)
                 NeoDivider()
                 Box {
                     Row(

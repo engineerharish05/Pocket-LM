@@ -32,6 +32,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlinx.coroutines.flow.map
+import com.engineerharish.pocketlm.data.ChatRequest
+import com.engineerharish.pocketlm.data.ChatSummary
+import com.engineerharish.pocketlm.data.StoredMessage
 
 // ---------------------------------------------------------------- Chat
 
@@ -70,6 +74,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private var job: Job? = null
     private var nextId = 1L
+    private var chatId = java.util.UUID.randomUUID().toString()
 
     private val _pendingImage = MutableStateFlow<ByteArray?>(null)
     val pendingImage: StateFlow<ByteArray?> = _pendingImage.asStateFlow()
@@ -93,6 +98,49 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { c.models.refresh() }
         viewModelScope.launch {
             c.draftInbox.collect { t -> if (t != null) { _draft.value = t; c.draftInbox.value = null } }
+        }
+        viewModelScope.launch {
+            c.chatRequest.collect { r ->
+                if (r == null) return@collect
+                c.chatRequest.value = null
+                when (r) {
+                    ChatRequest.New -> newChat()
+                    is ChatRequest.Open -> openChat(r.id)
+                }
+            }
+        }
+    }
+
+    /** Saves the current chat (if saving is on). Runs on its own so a stopped reply is still saved. */
+    private fun persist() {
+        val snapshot = _messages.value.filter { !it.streaming && it.action == null }
+        val id = chatId
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            if (snapshot.none { it.role == Role.User }) {
+                c.chats.delete(id)
+                return@launch
+            }
+            if (!c.settings.app.first().saveHistory) return@launch
+            c.chats.save(id, snapshot.map { StoredMessage(it.id, if (it.role == Role.User) "user" else "assistant", it.text, it.stats, it.image) })
+        }
+    }
+
+    private fun openChat(id: String) {
+        stop()
+        c.speaker.stop()
+        viewModelScope.launch {
+            val loaded = c.chats.load(id)
+            if (loaded == null) {
+                _notices.tryEmit("Couldn't open that chat.")
+                return@launch
+            }
+            chatId = id
+            _messages.value = loaded.map {
+                UiMessage(it.id, if (it.role == "user") Role.User else Role.Assistant, it.text, stats = it.stats, image = it.image)
+            }
+            nextId = (loaded.maxOfOrNull { it.id } ?: 0L) + 1
+            _pendingImage.value = null
+            _draft.value = ""
         }
     }
 
@@ -120,6 +168,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val text = _draft.value.trim().ifEmpty { if (image != null) "Describe this picture." else "" }
         if (text.isEmpty() || _generating.value) return
         _messages.update { it + UiMessage(nextId++, Role.User, text, image = image) }
+        persist()
         _draft.value = ""
         _pendingImage.value = null
         viewModelScope.launch {
@@ -140,6 +189,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun newChat() {
         stop()
         c.speaker.stop()
+        chatId = java.util.UUID.randomUUID().toString()
         _messages.value = emptyList()
         character.value?.greeting?.takeIf { it.isNotBlank() }?.let {
             _messages.value = listOf(UiMessage(nextId++, Role.Assistant, it))
@@ -151,6 +201,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun retry(id: Long) {
         if (_generating.value) return
         _messages.update { list -> list.takeWhile { it.id != id } }
+        persist()
         generate()
     }
 
@@ -160,6 +211,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val msg = _messages.value.firstOrNull { it.id == id } ?: return
         _draft.value = msg.text
         _messages.update { list -> list.takeWhile { it.id != id } }
+        persist()
     }
 
     fun speak(text: String) = c.speaker.speak(splitThinking(text).answer)
@@ -208,6 +260,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 updateMessage(id) { it.copy(streaming = false) }
                 _generating.value = false
+                persist()
             }
             if (c.settings.app.first().readAloud) c.speaker.speak(splitThinking(reply.toString()).answer)
         }
@@ -587,6 +640,20 @@ class CharactersViewModel(app: Application) : AndroidViewModel(app) {
 
 // ---------------------------------------------------------------- App settings
 
+class HistoryViewModel(app: Application) : AndroidViewModel(app) {
+    private val c = app.container
+    private val _chats = MutableStateFlow<List<ChatSummary>>(emptyList())
+    val chats: StateFlow<List<ChatSummary>> = _chats.asStateFlow()
+    val saving: StateFlow<Boolean> = c.settings.app.map { it.saveHistory }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    init { refresh() }
+
+    fun refresh() { viewModelScope.launch { _chats.value = c.chats.list() } }
+    fun delete(id: String) { viewModelScope.launch { c.chats.delete(id); refresh() } }
+    fun deleteAll() { viewModelScope.launch { c.chats.deleteAll(); refresh() } }
+    fun open(id: String) { c.chatRequest.value = ChatRequest.Open(id) }
+}
+
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val c = app.container
     val settings: StateFlow<AppSettings> = c.settings.app.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -601,6 +668,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setOffline(v: Boolean) = save { c.settings.set(SettingsRepository.Keys.OFFLINE, v) }
     fun setReadAloud(v: Boolean) = save { c.settings.set(SettingsRepository.Keys.READ_ALOUD, v) }
     fun setWifiOnly(v: Boolean) = save { c.settings.set(SettingsRepository.Keys.WIFI_ONLY, v) }
+    fun setSaveHistory(v: Boolean) = save { c.settings.set(SettingsRepository.Keys.SAVE_HISTORY, v) }
     fun setDefaultModel(fileName: String?) = save { c.settings.set(SettingsRepository.Keys.DEFAULT_MODEL, fileName ?: "") }
     fun resetSettings() = save { c.settings.clearAll() }
 

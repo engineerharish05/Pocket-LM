@@ -2,6 +2,18 @@ package com.engineerharish.pocketlm.ui
 
 import android.app.Activity
 import android.net.Uri
+import com.engineerharish.pocketlm.ui.screens.HistoryScreen
+import com.engineerharish.pocketlm.ui.components.SectionLabel
+import com.engineerharish.pocketlm.ui.components.NeoButton
+import com.engineerharish.pocketlm.data.ChatSummary
+import com.engineerharish.pocketlm.data.ChatRequest
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.outlined.Info
@@ -104,6 +116,7 @@ object Routes {
     const val PHONE = "phone"
     const val ABOUT = "about"
     const val HELP = "help"
+    const val HISTORY = "history"
     const val SEARCH = "search/{query}"
     fun search(query: String) = "search/${Uri.encode(query)}"
     const val MODEL = "model/{name}"
@@ -153,6 +166,7 @@ private fun MainShell(onShowWelcome: () -> Unit) {
     val currentTab = when {
         route == null -> Routes.CHAT
         route == Routes.ABOUT || route == Routes.HELP -> Routes.SETTINGS
+        route == Routes.HISTORY -> Routes.CHAT
         route.startsWith("model") || route.startsWith("search") -> Routes.MODELS
         route in listOf(Routes.CHARACTERS, Routes.PROMPT_LAB, Routes.BENCHMARK, Routes.SCRIBE, Routes.SKILLS, Routes.PHONE) -> Routes.TOOLS
         else -> route
@@ -172,24 +186,45 @@ private fun MainShell(onShowWelcome: () -> Unit) {
         }
     }
 
+    val container = (context.applicationContext as PocketLmApp).container
+    val historyVm: HistoryViewModel = viewModel()
+    val recents by historyVm.chats.collectAsStateWithLifecycle()
+    val goChat: () -> Unit = {
+        if (route != Routes.CHAT && !nav.popBackStack(Routes.CHAT, inclusive = false)) nav.openTab(Routes.CHAT)
+    }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
     BackHandler(enabled = drawerState.isOpen) { drawerScope.launch { drawerState.close() } }
+    LaunchedEffect(drawerState.isOpen) { if (drawerState.isOpen) historyVm.refresh() }
     val isRoot = route in listOf(Routes.CHAT, Routes.TOOLS, Routes.MODELS, Routes.SETTINGS)
 
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = isRoot || drawerState.isOpen,
         drawerContent = {
-            DrawerContent(currentTab) { dest ->
-                drawerScope.launch { drawerState.close() }
-                when {
-                    dest == Routes.HELP || dest == Routes.ABOUT -> nav.navigate(dest) { launchSingleTop = true }
-                    dest == currentTab && route != dest -> nav.popBackStack(dest, inclusive = false)
-                    dest == currentTab -> Unit
-                    else -> nav.openTab(dest)
-                }
-            }
+            DrawerContent(
+                current = if (route == Routes.HISTORY) Routes.HISTORY else currentTab,
+                recents = recents,
+                onNewChat = {
+                    drawerScope.launch { drawerState.close() }
+                    container.chatRequest.value = ChatRequest.New
+                    goChat()
+                },
+                onOpenChat = { id ->
+                    drawerScope.launch { drawerState.close() }
+                    container.chatRequest.value = ChatRequest.Open(id)
+                    goChat()
+                },
+                onSelect = { dest ->
+                    drawerScope.launch { drawerState.close() }
+                    when {
+                        dest == Routes.HELP || dest == Routes.ABOUT || dest == Routes.HISTORY -> nav.navigate(dest) { launchSingleTop = true }
+                        dest == currentTab && route != dest -> nav.popBackStack(dest, inclusive = false)
+                        dest == currentTab -> Unit
+                        else -> nav.openTab(dest)
+                    }
+                },
+            )
         },
     ) {
     CompositionLocalProvider(LocalOpenDrawer provides { drawerScope.launch { drawerState.open() } }) {
@@ -234,6 +269,7 @@ private fun MainShell(onShowWelcome: () -> Unit) {
                 )
             }
             composable(Routes.HELP) { HelpScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.HISTORY) { HistoryScreen(vm = historyVm, onBack = { nav.popBackStack() }, onOpen = { goChat() }) }
             composable(Routes.SETTINGS) {
                 SettingsScreen(onOpenModels = { nav.openTab(Routes.MODELS) }, onOpenAbout = { nav.navigate(Routes.ABOUT) })
             }
@@ -258,7 +294,13 @@ private fun MainShell(onShowWelcome: () -> Unit) {
 }
 
 @Composable
-private fun DrawerContent(current: String, onSelect: (String) -> Unit) {
+private fun DrawerContent(
+    current: String,
+    recents: List<ChatSummary>,
+    onNewChat: () -> Unit,
+    onOpenChat: (String) -> Unit,
+    onSelect: (String) -> Unit,
+) {
     ModalDrawerSheet(
         drawerContainerColor = Neo.Page,
         drawerShape = RectangleShape,
@@ -266,15 +308,39 @@ private fun DrawerContent(current: String, onSelect: (String) -> Unit) {
             drawLine(Neo.Ink, Offset(size.width, 0f), Offset(size.width, size.height), 3.dp.toPx())
         },
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(54.dp).neo(color = Neo.Card, radius = 16.dp, shadow = 3.dp), contentAlignment = Alignment.Center) {
                     Image(painterResource(R.drawable.ic_logo), contentDescription = "Pocket LM", modifier = Modifier.size(34.dp))
                 }
                 Text("Pocket LM", fontSize = 22.sp, fontWeight = FontWeight.Black)
             }
+            NeoButton("New chat", onClick = onNewChat, icon = Icons.Filled.Add, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
             Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(3.dp).background(Neo.Ink))
             tabs.forEach { tab -> DrawerItem(tab.label, tab.icon, current == tab.route) { onSelect(tab.route) } }
+            Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(3.dp).background(Neo.Ink))
+            SectionLabel("Recent chats")
+            if (recents.isEmpty()) {
+                Text("Your chats will show up here.", fontSize = 14.sp, color = Neo.InkSoft, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+            }
+            recents.take(6).forEach { ch ->
+                Text(
+                    ch.title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onOpenChat(ch.id) }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                )
+            }
+            DrawerItem("All chats", Icons.Outlined.History, current == Routes.HISTORY) { onSelect(Routes.HISTORY) }
             Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(3.dp).background(Neo.Ink))
             DrawerItem("Help", Icons.Outlined.HelpOutline, false) { onSelect(Routes.HELP) }
             DrawerItem("About", Icons.Outlined.Info, false) { onSelect(Routes.ABOUT) }

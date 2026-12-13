@@ -89,6 +89,7 @@ fun AboutScreen(onBack: () -> Unit, onHelp: () -> Unit, onShowWelcome: () -> Uni
                 Text("Privacy policy", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "• Your chats, pictures, characters, settings and benchmark scores stay on this phone. We have no servers and no account.\n" +
+                    "• Chat history is saved only in the app's private storage on this phone. Turn it off with Save chat history in Settings, or delete chats any time from Chat history.\n" +
                     "• No analytics, ads, tracking or automatic crash reports.\n" +
                     "• The app uses the internet only when you ask it to: downloading models, searching Hugging Face, and the optional web search, Wikipedia and skill-from-link features. Those requests go to those sites, which see your IP address and the text you searched. Turn on Offline only in Settings to block all of it.\n" +
                     "• Permissions: internet only. Files and photos are chosen by you through Android's pickers. Voice typing, calls, timers and maps open your phone's own apps.\n" +

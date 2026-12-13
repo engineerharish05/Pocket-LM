@@ -9,7 +9,7 @@ Please do not post exploit details in a public issue.
 
 ## How Pocket LM is built
 
-- **No backend.** There are no Pocket LM servers and no accounts. Chats stay in memory on your phone and are not written to storage.
+- **No backend.** There are no Pocket LM servers and no accounts. Chats are saved only on your phone, in the app's private storage (not shared storage, and not backed up). You can turn saving off in Settings or delete chats from Chat history.
 - **Internet only when you ask.** Downloading models, searching Hugging Face, and the optional web skills. Offline only in Settings blocks all of it.
 - **https only.** Cleartext traffic is switched off for the whole app, only Android's own trusted certificates are accepted, and downloads and web requests refuse anything that is not https.
 - **Size limits.** Web replies are capped so a huge page cannot crash the app.

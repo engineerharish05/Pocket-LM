@@ -25,6 +25,9 @@ class AppContainer(context: Context) {
     val settings = SettingsRepository(context)
     val session = ModelSession(engine, settings)
     val speaker = Speaker(context)
+    val chats = com.engineerharish.pocketlm.data.ChatStore(context)
+    /** Asks the chat page to start a new chat or open a saved one (from the side menu or history page). */
+    val chatRequest = kotlinx.coroutines.flow.MutableStateFlow<com.engineerharish.pocketlm.data.ChatRequest?>(null)
     /** Text another screen wants placed in the chat box (e.g. from Audio Scribe). */
     val draftInbox = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }

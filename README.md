@@ -27,6 +27,7 @@ New builds install over old ones and keep your downloaded models. Every push to 
 | **Fine-tune** | Add LoRA adapters (`.gguf`) per model and set each one's strength |
 | **Characters** | Create assistant or roleplay personas, seven general-purpose ones in the store (Teacher, Friendly Chat, Writing Helper and more), first message on new chats |
 | **Tools** | Prompt Lab, Benchmark (saved leaderboard), Audio Scribe (speech to text and translate), Skills (date and time, calculator, web search, Wikipedia, load from a web link), Phone actions (buttons, and ask in Chat: "set a timer for 10 minutes", "navigate to ..."; you confirm each one) |
+| **Chat history** | Chats saved only on your phone, recent chats in the side menu, full history page, delete one or all, switch off in Settings |
 | **Welcome & Help** | First-launch welcome tour, Help page with common questions, splash screen, back-twice-to-exit |
 | **Settings** | Offline only, read replies aloud, Wi-Fi-only downloads, default model, storage, permissions summary |
 | **About** | Privacy policy, licences, "AI can be wrong" notice, Report a bug (opens a pre-filled GitHub issue) |
