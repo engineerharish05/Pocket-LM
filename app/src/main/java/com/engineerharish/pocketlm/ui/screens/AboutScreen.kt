@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,9 +26,18 @@ import com.engineerharish.pocketlm.ui.theme.Neo
 private const val REPO = "https://github.com/engineerharish05/Pocket-LM"
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onBack: () -> Unit, onHelp: () -> Unit, onShowWelcome: () -> Unit) {
     val ctx = LocalContext.current
-    fun open(url: String) = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    fun open(url: String, settings: Boolean = false) = runCatching {
+        val i = if (settings) Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse(url))
+        else Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    fun share() = runCatching {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, "Pocket LM: private AI that runs on your phone, free and open source. $REPO")
+        ctx.startActivity(Intent.createChooser(send, "Share Pocket LM").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 
     Column(Modifier.fillMaxSize()) {
         NeoTopBar("About", onBack = onBack, subtitle = "Pocket LM ${BuildConfig.VERSION_NAME}")
@@ -35,6 +45,30 @@ fun AboutScreen(onBack: () -> Unit) {
             NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) {
                 Text("AI on your phone", style = MaterialTheme.typography.headlineSmall)
                 Text("Pocket LM runs open AI models on your device with llama.cpp. It is free and open source.", style = MaterialTheme.typography.bodyMedium)
+            }
+
+            NeoCard(Modifier.fillMaxWidth()) {
+                Text("What this app can use, in simple words", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Internet: yes. Only to download models and for web features you switch on. Offline only in Settings turns it off.\n\n" +
+                    "Microphone: the app has no microphone permission. When you tap the mic, your phone's own voice typing screen opens. That screen listens, not this app.\n\n" +
+                    "Files and storage: the app has no storage permission, so it cannot look through your phone. When you import a model or choose a photo, Android's picker opens and the app gets only the one item you pick.\n\n" +
+                    "Camera, contacts, location: never used.\n\n" +
+                    "This is why Android never shows a permission pop-up for Pocket LM.",
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 6.dp),
+                )
+                NeoButton("Open app permissions", onClick = {
+                    open("package:" + ctx.packageName, settings = true)
+                }, color = Neo.Card, small = true)
+            }
+
+            NeoCard(Modifier.fillMaxWidth()) {
+                Text("Help", style = MaterialTheme.typography.titleMedium)
+                Text("Answers to common questions: models, pictures, speed and more.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft, modifier = Modifier.padding(vertical = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NeoButton("Open help", onClick = onHelp, small = true)
+                    NeoButton("Welcome tour", onClick = onShowWelcome, color = Neo.Card, small = true)
+                }
             }
 
             NeoCard(Modifier.fillMaxWidth()) {
@@ -50,6 +84,15 @@ fun AboutScreen(onBack: () -> Unit) {
             }
 
             NeoCard(Modifier.fillMaxWidth()) {
+                Text("Enjoying Pocket LM?", style = MaterialTheme.typography.titleMedium)
+                Text("Tell a friend, or star the project on GitHub. It helps a lot.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft, modifier = Modifier.padding(vertical = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NeoButton("Share app", onClick = { share() }, small = true)
+                    NeoButton("Star on GitHub", onClick = { open(REPO) }, color = Neo.Card, small = true)
+                }
+            }
+
+            NeoCard(Modifier.fillMaxWidth()) {
                 Text("Privacy policy", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "• Your chats, pictures, characters, settings and benchmark scores stay on this phone. We have no servers and no account.\n" +
@@ -59,6 +102,14 @@ fun AboutScreen(onBack: () -> Unit) {
                     "• Deleting a model, or uninstalling the app, removes the data from your phone.\n" +
                     "• Bug reports are sent only if you submit them yourself on GitHub.",
                     style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+
+            NeoCard(Modifier.fillMaxWidth()) {
+                Text("Terms of use", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Pocket LM is free software, provided as it is, with no warranty. You are responsible for how you use it and for following the licence of each model you download. Do not use it for anything unlawful or harmful. The AI's answers are not professional advice.",
+                    style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft, modifier = Modifier.padding(top = 6.dp),
                 )
             }
 

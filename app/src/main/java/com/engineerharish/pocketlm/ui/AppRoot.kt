@@ -1,6 +1,21 @@
 package com.engineerharish.pocketlm.ui
 
+import android.app.Activity
 import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.engineerharish.pocketlm.PocketLmApp
+import com.engineerharish.pocketlm.data.SettingsRepository
+import com.engineerharish.pocketlm.ui.screens.HelpScreen
+import com.engineerharish.pocketlm.ui.screens.OnboardingScreen
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -73,6 +88,7 @@ object Routes {
     const val SKILLS = "skills"
     const val PHONE = "phone"
     const val ABOUT = "about"
+    const val HELP = "help"
     const val SEARCH = "search/{query}"
     fun search(query: String) = "search/${Uri.encode(query)}"
     const val MODEL = "model/{name}"
@@ -98,20 +114,48 @@ fun NavController.openTab(route: String) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppRoot() {
+    val ctx = LocalContext.current
+    val settings = (ctx.applicationContext as PocketLmApp).container.settings
+    val onboarded by settings.onboarded.collectAsStateWithLifecycle(initialValue = null)
+    val scope = rememberCoroutineScope()
+    when (onboarded) {
+        null -> Box(Modifier.fillMaxSize().background(Neo.Page))
+        false -> OnboardingScreen(
+            onDone = { scope.launch { settings.set(SettingsRepository.Keys.ONBOARDED, true) } },
+        )
+        else -> MainShell(onShowWelcome = { scope.launch { settings.set(SettingsRepository.Keys.ONBOARDED, false) } })
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MainShell(onShowWelcome: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val currentTab = when {
         route == null -> Routes.CHAT
-        route == Routes.ABOUT -> Routes.SETTINGS
+        route == Routes.ABOUT || route == Routes.HELP -> Routes.SETTINGS
         route.startsWith("model") || route.startsWith("search") -> Routes.MODELS
         route in listOf(Routes.CHARACTERS, Routes.PROMPT_LAB, Routes.BENCHMARK, Routes.SCRIBE, Routes.SKILLS, Routes.PHONE) -> Routes.TOOLS
         else -> route
     }
     val nameArg = listOf(navArgument("name") { type = NavType.StringType })
+
+    // On the first page, ask for back twice so the app isn't closed by accident.
+    val context = LocalContext.current
+    var lastBack by remember { mutableLongStateOf(0L) }
+    BackHandler(enabled = route == Routes.CHAT) {
+        val now = System.currentTimeMillis()
+        if (now - lastBack < 2000) {
+            (context as? Activity)?.finish()
+        } else {
+            lastBack = now
+            Toast.makeText(context, "Press back again to exit", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     Column(
         Modifier
@@ -146,7 +190,14 @@ fun AppRoot() {
             composable(Routes.SKILLS) { SkillsScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.PHONE) { PhoneActionsScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.BENCHMARK) { BenchmarkScreen(onBack = { nav.popBackStack() }) }
-            composable(Routes.ABOUT) { AboutScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.ABOUT) {
+                AboutScreen(
+                    onBack = { nav.popBackStack() },
+                    onHelp = { nav.navigate(Routes.HELP) },
+                    onShowWelcome = onShowWelcome,
+                )
+            }
+            composable(Routes.HELP) { HelpScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.SETTINGS) {
                 SettingsScreen(onOpenModels = { nav.openTab(Routes.MODELS) }, onOpenAbout = { nav.navigate(Routes.ABOUT) })
             }

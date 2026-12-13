@@ -602,6 +602,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setReadAloud(v: Boolean) = save { c.settings.set(SettingsRepository.Keys.READ_ALOUD, v) }
     fun setWifiOnly(v: Boolean) = save { c.settings.set(SettingsRepository.Keys.WIFI_ONLY, v) }
     fun setDefaultModel(fileName: String?) = save { c.settings.set(SettingsRepository.Keys.DEFAULT_MODEL, fileName ?: "") }
+    fun resetSettings() = save { c.settings.clearAll() }
 
     private fun save(block: suspend () -> Unit) {
         viewModelScope.launch { block() }

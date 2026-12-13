@@ -97,6 +97,7 @@ class SettingsRepository(private val context: Context) {
         val CUSTOM_SKILLS = stringPreferencesKey("custom_skills")
         val CHARACTERS = stringPreferencesKey("characters")
         val ACTIVE_CHARACTER = stringPreferencesKey("active_character")
+        val ONBOARDED = booleanPreferencesKey("onboarded")
         fun model(fileName: String) = stringPreferencesKey("model:$fileName")
     }
 
@@ -108,6 +109,13 @@ class SettingsRepository(private val context: Context) {
             defaultModel = p[Keys.DEFAULT_MODEL]?.takeIf { it.isNotBlank() },
             lastModel = p[Keys.LAST_MODEL]?.takeIf { it.isNotBlank() },
         )
+    }
+
+    /** null is never emitted; the type is nullable only so screens can use null while loading. */
+    val onboarded: Flow<Boolean?> = context.dataStore.data.map { it[Keys.ONBOARDED] ?: false }
+
+    suspend fun clearAll() {
+        context.dataStore.edit { it.clear() }
     }
 
     val skills: Flow<Set<String>> = context.dataStore.data.map { (it[Keys.SKILLS] ?: "datetime,calculator,phone").split(",").filter { s -> s.isNotBlank() }.toSet() }

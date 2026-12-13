@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -232,6 +233,7 @@ private fun ChatHeader(
         is LoadState.Ready -> load.model.displayName to Neo.Green
         is LoadState.Failed -> "Couldn't load ${load.name}" to Neo.Red
     }
+    Column {
     Row(
         Modifier
             .fillMaxWidth()
@@ -239,11 +241,16 @@ private fun ChatHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Image(
-            painterResource(R.drawable.ic_logo),
-            contentDescription = "Pocket LM",
-            modifier = Modifier.size(50.dp),
-        )
+        Box(
+            Modifier.size(54.dp).neo(color = Neo.Card, radius = 16.dp, shadow = 3.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painterResource(R.drawable.ic_logo),
+                contentDescription = "Pocket LM",
+                modifier = Modifier.size(34.dp),
+            )
+        }
         Box(Modifier.weight(1f)) {
         Row(
             Modifier
@@ -275,6 +282,15 @@ private fun ChatHeader(
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Neo.Ink)
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = Neo.Card) {
+            DropdownMenuItem(
+                text = { Text("New chat", fontWeight = FontWeight.Bold) },
+                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                enabled = hasMessages,
+                onClick = {
+                    menuOpen = false
+                    onNew()
+                },
+            )
             if (models.isEmpty()) {
                 DropdownMenuItem(text = { Text("No models on this phone yet") }, onClick = {}, enabled = false)
             }
@@ -306,7 +322,8 @@ private fun ChatHeader(
             )
         }
         }
-        NeoButton("New", onClick = onNew, small = true, icon = Icons.Filled.Add, enabled = hasMessages)
+    }
+    Box(Modifier.fillMaxWidth().height(3.dp).background(Neo.Ink))
     }
 }
 

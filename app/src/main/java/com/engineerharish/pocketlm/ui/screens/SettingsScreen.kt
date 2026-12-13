@@ -133,6 +133,31 @@ fun SettingsScreen(onOpenModels: () -> Unit, onOpenAbout: () -> Unit, vm: Settin
                 }, color = Neo.Card, small = true)
             }
 
+            SectionLabel("Reset")
+            NeoCard(Modifier.fillMaxWidth()) {
+                var confirmReset by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                Text("Reset app settings", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Puts settings, characters, saved scores and web skills back to how they were on day one. Your downloaded models are kept.",
+                    style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft, modifier = Modifier.padding(vertical = 6.dp),
+                )
+                NeoButton("Reset settings", onClick = { confirmReset = true }, color = Neo.Card, small = true)
+                if (confirmReset) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { confirmReset = false },
+                        containerColor = Neo.Card,
+                        title = { Text("Reset settings?") },
+                        text = { Text("This can't be undone. The welcome screens will show again.") },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = { confirmReset = false; vm.resetSettings() }) { Text("Reset") }
+                        },
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(onClick = { confirmReset = false }) { Text("Cancel") }
+                        },
+                    )
+                }
+            }
+
             SectionLabel("About")
             NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) {
                 Text("Pocket LM ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
