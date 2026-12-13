@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -44,7 +43,7 @@ private data class ToolTile(
 )
 
 @Composable
-fun ToolsScreen(onOpenModels: () -> Unit, onOpenCharacters: () -> Unit, onOpen: (String) -> Unit) {
+fun ToolsScreen(onOpenCharacters: () -> Unit, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val tiles = listOf(
         ToolTile("Characters", "Chat personas", Icons.Outlined.Face, Neo.Pink, onOpenCharacters),
@@ -53,7 +52,6 @@ fun ToolsScreen(onOpenModels: () -> Unit, onOpenCharacters: () -> Unit, onOpen: 
         ToolTile("Skills", "Date, maths, wiki", Icons.Outlined.Extension, Neo.Green) { onOpen("skills") },
         ToolTile("Phone actions", "Timer, call, maps", Icons.Outlined.PhoneAndroid, Neo.Card) { onOpen("phone") },
         ToolTile("Benchmark", "Speed test", Icons.Outlined.Speed, Neo.Card) { onOpen("benchmark") },
-        ToolTile("Get models", "Download", Icons.Outlined.Download, Neo.Yellow, onOpenModels),
     )
 
     Column(Modifier.fillMaxSize()) {

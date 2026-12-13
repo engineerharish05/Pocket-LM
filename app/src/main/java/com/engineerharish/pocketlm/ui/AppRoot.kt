@@ -56,6 +56,7 @@ import com.engineerharish.pocketlm.ui.screens.CharactersScreen
 import com.engineerharish.pocketlm.ui.screens.ModelDetailScreen
 import com.engineerharish.pocketlm.ui.screens.ModelSettingsScreen
 import com.engineerharish.pocketlm.ui.screens.ModelsScreen
+import com.engineerharish.pocketlm.ui.screens.SearchModelsScreen
 import com.engineerharish.pocketlm.ui.screens.SettingsScreen
 import com.engineerharish.pocketlm.ui.screens.ToolsScreen
 import com.engineerharish.pocketlm.ui.theme.Neo
@@ -72,6 +73,8 @@ object Routes {
     const val SKILLS = "skills"
     const val PHONE = "phone"
     const val ABOUT = "about"
+    const val SEARCH = "search/{query}"
+    fun search(query: String) = "search/${Uri.encode(query)}"
     const val MODEL = "model/{name}"
     const val MODEL_SETTINGS = "model/{name}/settings"
     fun model(fileName: String) = "model/${Uri.encode(fileName)}"
@@ -104,7 +107,7 @@ fun AppRoot() {
     val currentTab = when {
         route == null -> Routes.CHAT
         route == Routes.ABOUT -> Routes.SETTINGS
-        route.startsWith("model") -> Routes.MODELS
+        route.startsWith("model") || route.startsWith("search") -> Routes.MODELS
         route in listOf(Routes.CHARACTERS, Routes.PROMPT_LAB, Routes.BENCHMARK, Routes.SCRIBE, Routes.SKILLS, Routes.PHONE) -> Routes.TOOLS
         else -> route
     }
@@ -121,10 +124,19 @@ fun AppRoot() {
                 ChatScreen(onOpenModels = { nav.openTab(Routes.MODELS) })
             }
             composable(Routes.TOOLS) {
-                ToolsScreen(onOpenModels = { nav.openTab(Routes.MODELS) }, onOpenCharacters = { nav.navigate(Routes.CHARACTERS) }, onOpen = { nav.navigate(it) })
+                ToolsScreen(onOpenCharacters = { nav.navigate(Routes.CHARACTERS) }, onOpen = { nav.navigate(it) })
             }
             composable(Routes.MODELS) {
-                ModelsScreen(onOpenModel = { nav.navigate(Routes.model(it)) })
+                ModelsScreen(
+                    onOpenModel = { nav.navigate(Routes.model(it)) },
+                    onSearch = { nav.navigate(Routes.search(it)) },
+                )
+            }
+            composable(Routes.SEARCH, arguments = listOf(navArgument("query") { type = NavType.StringType })) { e ->
+                SearchModelsScreen(
+                    initialQuery = e.arguments?.getString("query").orEmpty(),
+                    onBack = { nav.popBackStack() },
+                )
             }
             composable(Routes.CHARACTERS) {
                 CharactersScreen(onBack = { nav.popBackStack() }, onUsed = { nav.popBackStack() })

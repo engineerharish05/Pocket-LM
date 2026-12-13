@@ -124,7 +124,7 @@ fun SettingsScreen(onOpenModels: () -> Unit, onOpenAbout: () -> Unit, vm: Settin
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 Text("What this app can access", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Internet only (to download models and for web skills). No storage, microphone, camera, contacts or location permission. You choose each file or photo yourself, and voice typing, calls and timers go through your phone's own screens.",
+                    "Internet: only to download models and for web skills.\nMicrophone: not needed. The mic button opens your phone's own voice typing screen, which has its own permission.\nStorage: not needed. Import opens Android's file picker, and the app gets only the file you pick. It never scans your phone.\nCamera, contacts, location: never used.",
                     style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft, modifier = Modifier.padding(vertical = 6.dp),
                 )
                 NeoButton("Open app permissions", onClick = {

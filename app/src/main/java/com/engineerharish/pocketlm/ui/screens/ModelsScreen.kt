@@ -59,16 +59,13 @@ fun Fit.color(): Color = when (this) {
 }
 
 @Composable
-fun ModelsScreen(onOpenModel: (String) -> Unit, vm: ModelsViewModel = viewModel()) {
+fun ModelsScreen(onOpenModel: (String) -> Unit, onSearch: (String) -> Unit, vm: ModelsViewModel = viewModel()) {
     val models by vm.models.collectAsStateWithLifecycle()
     val downloads by vm.downloads.collectAsStateWithLifecycle()
     val load by vm.loadState.collectAsStateWithLifecycle()
     val importing by vm.importing.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
-    val hfResults by vm.hfResults.collectAsStateWithLifecycle()
-    val hfFiles by vm.hfFiles.collectAsStateWithLifecycle()
-    val hfBusy by vm.hfBusy.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -80,11 +77,19 @@ fun ModelsScreen(onOpenModel: (String) -> Unit, vm: ModelsViewModel = viewModel(
 
     Column(Modifier.fillMaxSize()) {
         NeoTopBar("Models", subtitle = "${models.size} on this phone")
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NeoTextField(query, { query = it }, "Search Hugging Face: qwen, llama…", Modifier.weight(1f), maxLines = 1)
+            NeoButton("Search", onClick = { if (query.isNotBlank()) onSearch(query.trim()) }, small = true)
+        }
         NeoSegmented(
             listOf("My models", "Get more"),
             tab,
             { tab = it },
-            Modifier.padding(horizontal = 16.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
         LazyColumn(
             Modifier.weight(1f),
@@ -103,11 +108,10 @@ fun ModelsScreen(onOpenModel: (String) -> Unit, vm: ModelsViewModel = viewModel(
                         NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) {
                             Text("No models yet", style = MaterialTheme.typography.headlineSmall)
                             Text(
-                                "Download one from the list, or import a .gguf file you already have.",
+                                "Search above, open the Get more tab, or import a .gguf file you already have.",
                                 style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier.padding(vertical = 8.dp),
                             )
-                            NeoButton("See models", onClick = { tab = 1 }, color = Neo.Card)
                         }
                     }
                 }
@@ -144,41 +148,6 @@ fun ModelsScreen(onOpenModel: (String) -> Unit, vm: ModelsViewModel = viewModel(
                         else -> null
                     }
                     CatalogCard(cm, fitFor(cm.totalBytes, vm.ramBytes), state, onDownload = { vm.download(cm) })
-                }
-                item {
-                    SectionLabel("Search Hugging Face")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        NeoTextField(query, { query = it }, "e.g. qwen, llama, gemma", Modifier.weight(1f), maxLines = 1)
-                        NeoButton(if (hfBusy) "…" else "Search", onClick = { vm.searchHf(query) }, small = true, enabled = !hfBusy)
-                    }
-                }
-                val opened = hfFiles
-                if (opened != null) {
-                    item {
-                        NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) {
-                            Text(opened.first, style = MaterialTheme.typography.titleMedium)
-                            Text("Pick a file. Q4_K_M is a good balance of size and quality.", style = MaterialTheme.typography.bodyMedium)
-                            NeoButton("Back to results", onClick = vm::closeHfRepo, small = true, color = Neo.Card, modifier = Modifier.padding(top = 8.dp))
-                        }
-                    }
-                    items(opened.second, key = { "f" + it.name }) { f ->
-                        val fit = fitFor(f.sizeBytes, vm.ramBytes)
-                        NeoCard(Modifier.fillMaxWidth()) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(f.name.removeSuffix(".gguf"), style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.weight(1f))
-                                NeoBadge(fit.label, fit.color())
-                            }
-                            Text(formatBytes(f.sizeBytes), style = MaterialTheme.typography.labelSmall, color = Neo.InkSoft)
-                            NeoButton("Download", onClick = { vm.downloadHf(opened.first, f) }, small = true, icon = Icons.Outlined.Download, modifier = Modifier.padding(top = 6.dp))
-                        }
-                    }
-                } else {
-                    items(hfResults, key = { "r" + it.id }) { r ->
-                        NeoCard(Modifier.fillMaxWidth(), onClick = { vm.openHfRepo(r.id) }) {
-                            Text(r.id, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                            Text("${r.downloads} downloads · ${r.likes} likes", style = MaterialTheme.typography.labelSmall, color = Neo.InkSoft)
-                        }
-                    }
                 }
             }
         }
