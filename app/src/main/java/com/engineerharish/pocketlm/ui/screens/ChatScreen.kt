@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.engineerharish.pocketlm.R
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
@@ -91,13 +93,14 @@ import com.engineerharish.pocketlm.ui.splitThinking
 import com.engineerharish.pocketlm.ui.theme.Neo
 
 private val SUGGESTIONS = listOf(
-    "Explain how a 555 timer works",
-    "Write a Verilog 2:1 mux",
-    "Quiz me on CMOS basics",
+    "Explain how rainbows form",
+    "Help me write a polite email",
+    "Quiz me on a topic",
+    "Give me a simple dinner idea",
 )
 
 @Composable
-fun ChatScreen(onOpenModels: () -> Unit, onOpenCharacters: () -> Unit, vm: ChatViewModel = viewModel()) {
+fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
     val messages by vm.messages.collectAsStateWithLifecycle()
     val generating by vm.generating.collectAsStateWithLifecycle()
     val load by vm.loadState.collectAsStateWithLifecycle()
@@ -136,14 +139,14 @@ fun ChatScreen(onOpenModels: () -> Unit, onOpenCharacters: () -> Unit, vm: ChatV
             onOpenMenu = vm::refreshModels,
             onManage = onOpenModels,
             onNew = vm::newChat,
-            character = character,
-            onCharacter = onOpenCharacters,
+            hasMessages = messages.isNotEmpty(),
         )
 
         if (messages.isEmpty()) {
             EmptyChat(
                 load = load,
                 hasModels = models.isNotEmpty(),
+                characterName = character?.name,
                 onOpenModels = onOpenModels,
                 onSuggestion = vm::setDraft,
                 modifier = Modifier.weight(1f),
@@ -161,6 +164,10 @@ fun ChatScreen(onOpenModels: () -> Unit, onOpenCharacters: () -> Unit, vm: ChatV
                     } else {
                         AssistantBubble(
                             m,
+                            onAction = { a ->
+                                try { context.startActivity(com.engineerharish.pocketlm.data.PhoneActions.intent(a)) }
+                                catch (e: Exception) { Toast.makeText(context, "This phone can't do that.", Toast.LENGTH_SHORT).show() }
+                            },
                             busy = generating,
                             onSpeak = { vm.speak(m.text) },
                             onRetry = { vm.retry(m.id) },
@@ -216,8 +223,7 @@ private fun ChatHeader(
     onOpenMenu: () -> Unit,
     onManage: () -> Unit,
     onNew: () -> Unit,
-    character: com.engineerharish.pocketlm.data.Character?,
-    onCharacter: () -> Unit,
+    hasMessages: Boolean,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val (label, dot) = when (load) {
@@ -233,15 +239,11 @@ private fun ChatHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            Modifier
-                .size(50.dp)
-                .neo(characterColor(character?.color ?: 0), radius = 25.dp, shadow = 3.dp)
-                .clickable(role = SemanticsRole.Button, onClick = onCharacter),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(character?.initials ?: "AI", fontWeight = FontWeight.Black)
-        }
+        Image(
+            painterResource(R.drawable.ic_logo),
+            contentDescription = "Pocket LM",
+            modifier = Modifier.size(50.dp),
+        )
         Box(Modifier.weight(1f)) {
         Row(
             Modifier
@@ -304,7 +306,7 @@ private fun ChatHeader(
             )
         }
         }
-        NeoIconButton(Icons.Filled.Add, "New chat", onNew, color = Neo.Yellow)
+        NeoButton("New", onClick = onNew, small = true, icon = Icons.Filled.Add, enabled = hasMessages)
     }
 }
 
@@ -313,6 +315,7 @@ private fun ChatHeader(
 private fun EmptyChat(
     load: LoadState,
     hasModels: Boolean,
+    characterName: String?,
     onOpenModels: () -> Unit,
     onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -330,6 +333,9 @@ private fun EmptyChat(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 6.dp),
             )
+            if (characterName != null) {
+                Text("Chatting as $characterName", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+            }
             if (load !is LoadState.Ready && hasModels) {
                 Text(
                     "Your model loads when you send your first message. Tap the model name above to switch.",
@@ -380,6 +386,7 @@ private fun UserBubble(m: UiMessage, canEdit: Boolean, onEdit: () -> Unit) {
 @Composable
 private fun AssistantBubble(
     m: UiMessage,
+    onAction: (com.engineerharish.pocketlm.data.PhoneAction) -> Unit,
     busy: Boolean,
     onSpeak: () -> Unit,
     onRetry: () -> Unit,
@@ -395,7 +402,8 @@ private fun AssistantBubble(
                 RichText(parsed.answer)
             }
         }
-        if (!m.streaming) {
+        m.action?.let { NeoButton(it.label, onClick = { onAction(it) }, modifier = Modifier.fillMaxWidth()) }
+        if (!m.streaming && m.action == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 SmallAction("Read aloud", Icons.AutoMirrored.Outlined.VolumeUp, onSpeak)
                 if (!busy) SmallAction("Retry", Icons.Outlined.Refresh, onRetry)

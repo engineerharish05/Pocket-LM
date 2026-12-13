@@ -48,6 +48,7 @@ fun characterColor(i: Int): Color = ACCENTS[i.mod(ACCENTS.size)]
 
 @Composable
 fun CharactersScreen(onBack: () -> Unit, onUsed: () -> Unit, vm: CharactersViewModel = viewModel()) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val list by vm.characters.collectAsStateWithLifecycle()
     val activeId by vm.activeId.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -70,7 +71,7 @@ fun CharactersScreen(onBack: () -> Unit, onUsed: () -> Unit, vm: CharactersViewM
                         active = activeId == null,
                         subtitle = "Uses the model's own personality setting",
                         actionLabel = if (activeId == null) "In use" else "Use",
-                        onAction = { vm.use(null); onUsed() },
+                        onAction = { vm.use(null); android.widget.Toast.makeText(ctx, "Using the normal assistant. Start a new chat.", android.widget.Toast.LENGTH_SHORT).show(); onUsed() },
                     )
                 }
                 items(list, key = { it.id }) { ch ->
@@ -78,7 +79,7 @@ fun CharactersScreen(onBack: () -> Unit, onUsed: () -> Unit, vm: CharactersViewM
                         ch, active = activeId == ch.id,
                         subtitle = ch.instructions,
                         actionLabel = if (activeId == ch.id) "In use" else "Use",
-                        onAction = { vm.use(ch.id); onUsed() },
+                        onAction = { vm.use(ch.id); android.widget.Toast.makeText(ctx, "Now chatting as ${ch.name}. Tap New in Chat to start fresh.", android.widget.Toast.LENGTH_LONG).show(); onUsed() },
                         onEdit = { editing = ch },
                         onDelete = { vm.delete(ch.id) },
                     )

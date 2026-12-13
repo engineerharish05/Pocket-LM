@@ -26,7 +26,7 @@ New builds install over old ones and keep your downloaded models. Every push to 
 | **Model setup** | Memory length, personality, creativity, reply length, thinking on/off, temperature, Top-P, Top-K, repeat penalty, max tokens, CPU threads, reset |
 | **Fine-tune** | Add LoRA adapters (`.gguf`) per model and set each one's strength |
 | **Characters** | Create assistant or roleplay personas, six ready-made ones in the store, first message on new chats |
-| **Tools** | Prompt Lab, Benchmark, Audio Scribe (speech to text and translate), Skills (date and time, calculator, web search, Wikipedia, load from a web link), Phone actions (timer, alarm, dialer, maps, settings), Tiny Garden game |
+| **Tools** | Prompt Lab, Benchmark (saved leaderboard), Audio Scribe (speech to text and translate), Skills (date and time, calculator, web search, Wikipedia, load from a web link), Phone actions (buttons, and ask in Chat: "set a timer for 10 minutes", "navigate to ..."; you confirm each one) |
 | **Settings** | Offline only, read replies aloud, Wi-Fi-only downloads, default model, storage |
 
 ### Starter models
@@ -43,8 +43,6 @@ New builds install over old ones and keep your downloaded models. Every push to 
 ## Not done yet
 
 - GPU acceleration (Vulkan). The "Use GPU" switch is greyed out.
-- Letting the AI trigger phone actions by itself.
-- Benchmark history across sessions.
 - Exporting chats for training.
 
 ## Project layout

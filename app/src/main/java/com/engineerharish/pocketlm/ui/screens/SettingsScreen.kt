@@ -119,6 +119,20 @@ fun SettingsScreen(onOpenModels: () -> Unit, vm: SettingsViewModel = viewModel()
                 }
             }
 
+            SectionLabel("Permissions")
+            NeoCard(Modifier.fillMaxWidth()) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Text("What this app can access", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Internet only (to download models and for web skills). No storage, microphone, camera, contacts or location permission. You choose each file or photo yourself, and voice typing, calls and timers go through your phone's own screens.",
+                    style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft, modifier = Modifier.padding(vertical = 6.dp),
+                )
+                NeoButton("Open app permissions", onClick = {
+                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }, color = Neo.Card, small = true)
+            }
+
             SectionLabel("About")
             NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) {
                 Text("Pocket LM ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)

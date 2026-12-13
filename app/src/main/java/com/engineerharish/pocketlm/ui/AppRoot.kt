@@ -49,7 +49,6 @@ import com.engineerharish.pocketlm.ui.screens.BenchmarkScreen
 import com.engineerharish.pocketlm.ui.screens.AudioScribeScreen
 import com.engineerharish.pocketlm.ui.screens.SkillsScreen
 import com.engineerharish.pocketlm.ui.screens.PhoneActionsScreen
-import com.engineerharish.pocketlm.ui.screens.GardenScreen
 import com.engineerharish.pocketlm.ui.screens.PromptLabScreen
 import com.engineerharish.pocketlm.ui.screens.ChatScreen
 import com.engineerharish.pocketlm.ui.screens.CharactersScreen
@@ -71,7 +70,6 @@ object Routes {
     const val SCRIBE = "scribe"
     const val SKILLS = "skills"
     const val PHONE = "phone"
-    const val GARDEN = "garden"
     const val MODEL = "model/{name}"
     const val MODEL_SETTINGS = "model/{name}/settings"
     fun model(fileName: String) = "model/${Uri.encode(fileName)}"
@@ -104,8 +102,7 @@ fun AppRoot() {
     val currentTab = when {
         route == null -> Routes.CHAT
         route.startsWith("model") -> Routes.MODELS
-        route == Routes.CHARACTERS -> Routes.CHAT
-        route in listOf(Routes.PROMPT_LAB, Routes.BENCHMARK, Routes.SCRIBE, Routes.SKILLS, Routes.PHONE, Routes.GARDEN) -> Routes.TOOLS
+        route in listOf(Routes.CHARACTERS, Routes.PROMPT_LAB, Routes.BENCHMARK, Routes.SCRIBE, Routes.SKILLS, Routes.PHONE) -> Routes.TOOLS
         else -> route
     }
     val nameArg = listOf(navArgument("name") { type = NavType.StringType })
@@ -118,7 +115,7 @@ fun AppRoot() {
     ) {
         NavHost(nav, startDestination = Routes.CHAT, modifier = Modifier.weight(1f)) {
             composable(Routes.CHAT) {
-                ChatScreen(onOpenModels = { nav.openTab(Routes.MODELS) }, onOpenCharacters = { nav.navigate(Routes.CHARACTERS) })
+                ChatScreen(onOpenModels = { nav.openTab(Routes.MODELS) })
             }
             composable(Routes.TOOLS) {
                 ToolsScreen(onOpenModels = { nav.openTab(Routes.MODELS) }, onOpenCharacters = { nav.navigate(Routes.CHARACTERS) }, onOpen = { nav.navigate(it) })
@@ -133,7 +130,6 @@ fun AppRoot() {
             composable(Routes.SCRIBE) { AudioScribeScreen(onBack = { nav.popBackStack() }, onSendToChat = { nav.openTab(Routes.CHAT) }) }
             composable(Routes.SKILLS) { SkillsScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.PHONE) { PhoneActionsScreen(onBack = { nav.popBackStack() }) }
-            composable(Routes.GARDEN) { GardenScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.BENCHMARK) { BenchmarkScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.SETTINGS) {
                 SettingsScreen(onOpenModels = { nav.openTab(Routes.MODELS) })

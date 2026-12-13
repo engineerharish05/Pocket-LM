@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pocket LM "Chip Bubble" logo for in-app use (no padding). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp" android:height="200dp"
+    android:viewportWidth="200" android:viewportHeight="200">
+    <path android:fillColor="#111111"
+        android:pathData="M62,22h12v18h-12zM90,22h12v18h-12zM118,22h12v18h-12zM110,136h12v18h-12zM132,136h12v18h-12zM22,62h18v12h-18zM22,92h18v12h-18zM152,62h18v12h-18zM152,92h18v12h-18z" />
+    <path android:fillColor="#111111"
+        android:pathData="M66,48H142Q160,48 160,66V126Q160,144 142,144H100L72,170V144H66Q48,144 48,126V66Q48,48 66,48Z" />
+    <path android:fillColor="#FFD43B" android:strokeColor="#111111" android:strokeWidth="6" android:strokeLineJoin="round"
+        android:pathData="M58,40H134Q152,40 152,58V118Q152,136 134,136H92L64,162V136H58Q40,136 40,118V58Q40,40 58,40Z" />
+    <path android:fillColor="#111111" android:pathData="M59,71h11v24h17v9h-28z" />
+    <path android:fillColor="#111111" android:pathData="M93,104V71h11l9,14l9,-14h11v33h-10v-17l-10,15l-10,-15v17z" />
+</vector>

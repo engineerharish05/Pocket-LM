@@ -25,6 +25,8 @@ data class AppSettings(
 /** A skill loaded from a web link: its text is added to the model's instructions while it is on. */
 data class CustomSkill(val id: String, val name: String, val url: String, val content: String)
 
+data class BenchRun(val model: String, val tokensPerSecond: Double, val time: Long)
+
 data class LoraRef(val name: String, val enabled: Boolean = true, val strength: Float = 1f)
 
 data class ModelSettings(
@@ -91,6 +93,7 @@ class SettingsRepository(private val context: Context) {
         val DEFAULT_MODEL = stringPreferencesKey("default_model")
         val LAST_MODEL = stringPreferencesKey("last_model")
         val SKILLS = stringPreferencesKey("skills")
+        val BENCH = stringPreferencesKey("bench")
         val CUSTOM_SKILLS = stringPreferencesKey("custom_skills")
         val CHARACTERS = stringPreferencesKey("characters")
         val ACTIVE_CHARACTER = stringPreferencesKey("active_character")
@@ -107,11 +110,11 @@ class SettingsRepository(private val context: Context) {
         )
     }
 
-    val skills: Flow<Set<String>> = context.dataStore.data.map { (it[Keys.SKILLS] ?: "datetime,calculator").split(",").filter { s -> s.isNotBlank() }.toSet() }
+    val skills: Flow<Set<String>> = context.dataStore.data.map { (it[Keys.SKILLS] ?: "datetime,calculator,phone").split(",").filter { s -> s.isNotBlank() }.toSet() }
 
     suspend fun setSkill(id: String, on: Boolean) {
         context.dataStore.edit { p ->
-            val cur = (p[Keys.SKILLS] ?: "datetime,calculator").split(",").filter { it.isNotBlank() }.toMutableSet()
+            val cur = (p[Keys.SKILLS] ?: "datetime,calculator,phone").split(",").filter { it.isNotBlank() }.toMutableSet()
             if (on) cur.add(id) else cur.remove(id)
             p[Keys.SKILLS] = cur.joinToString(",")
         }
@@ -131,6 +134,23 @@ class SettingsRepository(private val context: Context) {
             }.toString()
         }
     }
+
+    val bench: Flow<List<BenchRun>> = context.dataStore.data.map { p ->
+        runCatching {
+            val a = org.json.JSONArray(p[Keys.BENCH] ?: "[]")
+            (0 until a.length()).map { a.getJSONObject(it).let { o -> BenchRun(o.getString("m"), o.getDouble("t"), o.getLong("ts")) } }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun addBench(run: BenchRun) {
+        context.dataStore.edit { p ->
+            val cur = runCatching { org.json.JSONArray(p[Keys.BENCH] ?: "[]") }.getOrDefault(org.json.JSONArray())
+            val list = (0 until cur.length()).map { cur.getJSONObject(it) }.takeLast(49) + JSONObject().put("m", run.model).put("t", run.tokensPerSecond).put("ts", run.time)
+            p[Keys.BENCH] = org.json.JSONArray(list).toString()
+        }
+    }
+
+    suspend fun clearBench() { context.dataStore.edit { it.remove(Keys.BENCH) } }
 
     val characters: Flow<List<Character>> = context.dataStore.data.map { charactersFromJson(it[Keys.CHARACTERS]) }
     val activeCharacterId: Flow<String?> = context.dataStore.data.map { it[Keys.ACTIVE_CHARACTER]?.takeIf { s -> s.isNotBlank() } }

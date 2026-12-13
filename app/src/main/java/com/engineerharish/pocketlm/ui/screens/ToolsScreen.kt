@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.LocalFlorist
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Speed
@@ -53,13 +52,12 @@ fun ToolsScreen(onOpenModels: () -> Unit, onOpenCharacters: () -> Unit, onOpen: 
         ToolTile("Prompt Lab", "Try one prompt", Icons.Outlined.Science, Neo.Yellow) { onOpen("promptlab") },
         ToolTile("Skills", "Date, maths, wiki", Icons.Outlined.Extension, Neo.Green) { onOpen("skills") },
         ToolTile("Phone actions", "Timer, call, maps", Icons.Outlined.PhoneAndroid, Neo.Card) { onOpen("phone") },
-        ToolTile("Benchmark", "Test phone speed", Icons.Outlined.Speed, Neo.Card) { onOpen("benchmark") },
-        ToolTile("Get models", "Download & import", Icons.Outlined.Download, Neo.Yellow, onOpenModels),
-        ToolTile("Garden game", "Labs mini-game", Icons.Outlined.LocalFlorist, Neo.Green) { onOpen("garden") },
+        ToolTile("Benchmark", "Speed test", Icons.Outlined.Speed, Neo.Card) { onOpen("benchmark") },
+        ToolTile("Get models", "Download", Icons.Outlined.Download, Neo.Yellow, onOpenModels),
     )
 
     Column(Modifier.fillMaxSize()) {
-        NeoTopBar("Tools", subtitle = "Extra things the AI can do")
+        NeoTopBar("Tools")
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(16.dp),

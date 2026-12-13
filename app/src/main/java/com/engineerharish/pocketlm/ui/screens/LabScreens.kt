@@ -99,22 +99,22 @@ fun PromptLabScreen(onBack: () -> Unit, vm: LabViewModel = viewModel()) {
 @Composable
 fun BenchmarkScreen(onBack: () -> Unit, vm: LabViewModel = viewModel()) {
     val context = LocalContext.current
-    val results by vm.results.collectAsStateWithLifecycle()
+    val history by vm.history.collectAsStateWithLifecycle()
     val running by vm.running.collectAsStateWithLifecycle()
     val load by vm.loadState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.notice.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
-    val best = results.maxByOrNull { it.tokensPerSecond }
+    // Leaderboard: best score for each model, fastest first.
+    val board = history.groupBy { it.model }.map { (m, runs) -> m to runs.maxOf { it.tokensPerSecond } }.sortedByDescending { it.second }
+    val best = board.firstOrNull()
+    val fmt = java.text.SimpleDateFormat("d MMM, h:mm a", Locale.ENGLISH)
 
     Column(Modifier.fillMaxSize()) {
         NeoTopBar("Benchmark", onBack = onBack, subtitle = "How fast is your phone?")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) {
+                Text(best?.let { String.format(Locale.US, "%.1f tokens/s", it.second) } ?: "No score yet", style = MaterialTheme.typography.headlineLarge)
                 Text(
-                    best?.let { String.format(Locale.US, "%.1f tokens/s", it.tokensPerSecond) } ?: "No score yet",
-                    style = MaterialTheme.typography.headlineLarge,
-                )
-                Text(
-                    best?.let { "Best: ${it.model}" } ?: "Runs one short answer with the loaded model and times it. About 5 tokens per second feels like fast typing.",
+                    best?.let { "Best: ${it.first}" } ?: "Times one short answer with the loaded model. Around 5 tokens per second feels like fast typing.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -123,21 +123,33 @@ fun BenchmarkScreen(onBack: () -> Unit, vm: LabViewModel = viewModel()) {
                 if (running) "Testing…" else "Run test" + (name?.let { " on $it" } ?: ""),
                 onClick = vm::runBenchmark, enabled = !running, modifier = Modifier.fillMaxWidth(),
             )
-            if (results.isNotEmpty()) {
-                SectionLabel("This session")
-                results.sortedByDescending { it.tokensPerSecond }.forEach { r ->
+            if (board.isNotEmpty()) {
+                SectionLabel("Leaderboard (best per model)")
+                board.forEachIndexed { i, (model, tps) ->
                     NeoCard(Modifier.fillMaxWidth()) {
-                        Row { Text(r.model, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                            Text(String.format(Locale.US, "%.1f t/s", r.tokensPerSecond), style = MaterialTheme.typography.labelLarge) }
-                        NeoProgress((r.tokensPerSecond / (best?.tokensPerSecond ?: 1.0)).toFloat(), Modifier.padding(top = 8.dp))
+                        Row {
+                            Text("${i + 1}. $model", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                            Text(String.format(Locale.US, "%.1f t/s", tps), style = MaterialTheme.typography.labelLarge)
+                        }
+                        NeoProgress((tps / (best?.second ?: 1.0)).toFloat(), Modifier.padding(top = 8.dp))
                     }
                 }
-                NeoButton("Share score", onClick = {
-                    val t = "My phone runs ${best?.model} at ${String.format(Locale.US, "%.1f", best?.tokensPerSecond ?: 0.0)} tokens/s with Pocket LM"
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Share score"))
-                }, color = Neo.Card, modifier = Modifier.fillMaxWidth())
+                SectionLabel("Recent tests")
+                history.takeLast(8).reversed().forEach { r ->
+                    Row(Modifier.fillMaxWidth()) {
+                        Text("${r.model} · ${fmt.format(java.util.Date(r.time))}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                        Text(String.format(Locale.US, "%.1f", r.tokensPerSecond), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NeoButton("Share score", onClick = {
+                        val t = "My phone runs ${best?.first} at ${String.format(Locale.US, "%.1f", best?.second ?: 0.0)} tokens/s with Pocket LM"
+                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Share score"))
+                    }, color = Neo.Card, small = true)
+                    NeoButton("Clear history", onClick = vm::clearHistory, color = Neo.Card, small = true)
+                }
             }
-            Text("To compare models, switch the model in Chat and run the test again.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
+            Text("Scores are saved on this phone. To compare models, switch the model in Chat and run the test again.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
         }
     }
 }

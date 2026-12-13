@@ -44,6 +44,7 @@ data class UiMessage(
     val stats: String? = null,
     val streaming: Boolean = false,
     val image: ByteArray? = null,   // small JPEG of an attached picture
+    val action: com.engineerharish.pocketlm.data.PhoneAction? = null,
 )
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
@@ -121,7 +122,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _messages.update { it + UiMessage(nextId++, Role.User, text, image = image) }
         _draft.value = ""
         _pendingImage.value = null
-        generate()
+        viewModelScope.launch {
+            val action = if ("phone" in c.settings.skills.first() && image == null) com.engineerharish.pocketlm.data.PhoneActions.detect(text) else null
+            if (action != null) {
+                _messages.update { it + UiMessage(nextId++, Role.Assistant, "I can do that. Tap the button to confirm; your phone may ask once more.", action = action) }
+            } else {
+                generate()
+            }
+        }
     }
 
     fun stop() {
@@ -231,7 +239,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** System prompt + as much recent chat as fits in the model's memory. */
     private fun buildTurns(ms: ModelSettings, model: LocalModel): List<ChatTurn> {
         val budgetChars = (ms.contextLength - ms.maxTokens).coerceAtLeast(256) * 3
-        val history = _messages.value.filter { !it.streaming }
+        val history = _messages.value.filter { !it.streaming && it.action == null }
         val vision = (c.session.state.value as? LoadState.Ready)?.vision == true
         val lastImageId = if (vision) history.lastOrNull { it.image != null }?.id else null
         val picked = ArrayDeque<ChatTurn>()
@@ -456,7 +464,8 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
     val output = MutableStateFlow("")
     val running = MutableStateFlow(false)
     // Benchmark
-    val results = MutableStateFlow<List<BenchResult>>(emptyList())
+    val history = c.settings.bench.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    fun clearHistory() { viewModelScope.launch { c.settings.clearBench() } }
     val notice = MutableSharedFlow<String>(extraBufferCapacity = 4)
     private var job: Job? = null
 
@@ -507,7 +516,7 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
                     if (ev is GenEvent.Error) notice.tryEmit(ev.message)
                 }
             } finally { running.value = false }
-            if (tps > 0) results.update { list -> list.filter { it.model != ready.model.displayName } + BenchResult(ready.model.displayName, tps) }
+            if (tps > 0) c.settings.addBench(com.engineerharish.pocketlm.data.BenchRun(ready.model.displayName, tps, System.currentTimeMillis()))
         }
     }
 }

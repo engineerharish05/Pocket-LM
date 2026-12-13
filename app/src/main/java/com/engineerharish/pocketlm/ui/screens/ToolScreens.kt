@@ -182,38 +182,3 @@ fun PhoneActionsScreen(onBack: () -> Unit) {
         }
     }
 }
-
-// ------------------------------------------------------------ Garden game
-@Composable
-fun GardenScreen(onBack: () -> Unit) {
-    // 0 = empty soil, 1 = seed, 2 = sprout, 3 = flower
-    val plots = remember { mutableStateListOf(*Array(9) { 0 }) }
-    var coins by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize()) {
-        NeoTopBar("Tiny Garden", onBack = onBack, subtitle = "Tap a plot to plant, water and pick")
-        Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) { Text("Coins: $coins", style = MaterialTheme.typography.headlineSmall) }
-            for (r in 0 until 3) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (c in 0 until 3) {
-                        val i = r * 3 + c
-                        val (emoji, color) = when (plots[i]) {
-                            0 -> "" to Neo.Line
-                            1 -> "•" to Neo.Card
-                            2 -> "Y" to Neo.Green
-                            else -> "✿" to Neo.Pink
-                        }
-                        Box(
-                            Modifier.weight(1f).height(96.dp).neo(color, radius = 14.dp, shadow = 3.dp)
-                                .clickable {
-                                    if (plots[i] == 3) { coins += 5; plots[i] = 0 } else plots[i] = plots[i] + 1
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) { Text(emoji, fontSize = 36.sp, textAlign = TextAlign.Center) }
-                    }
-                }
-            }
-            Text("Empty → seed → sprout → flower. Pick a flower for 5 coins.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
-        }
-    }
-}

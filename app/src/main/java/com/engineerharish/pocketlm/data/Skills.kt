@@ -15,6 +15,7 @@ data class Skill(val id: String, val name: String, val description: String, val 
 
 val SKILLS = listOf(
     Skill("datetime", "Date and time", "Tells the model today's date and the time.", false),
+    Skill("phone", "Phone actions in chat", "Say \"set a timer for 10 minutes\", \"call 98...\" or \"navigate to ...\" and Chat offers a confirm button.", false),
     Skill("calculator", "Calculator", "Does the maths for sums like 12*(3+4), so answers are exact.", false),
     Skill("websearch", "Web search", "Searches the web (DuckDuckGo) and gives the model the top results.", true),
     Skill("wikipedia", "Wikipedia", "Looks up a short summary online to ground answers.", true),
