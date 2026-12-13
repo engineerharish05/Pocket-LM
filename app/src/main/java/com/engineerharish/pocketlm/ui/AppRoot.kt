@@ -340,7 +340,7 @@ private fun DrawerContent(
             }
             DrawerItem("All chats", Icons.Outlined.History, current == Routes.HISTORY) { onSelect(Routes.HISTORY) }
             Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(3.dp).background(Neo.Ink))
-            tabs.forEach { tab -> DrawerItem(tab.label, tab.icon, current == tab.route) { onSelect(tab.route) } }
+            tabs.filter { it.route != Routes.CHAT }.forEach { tab -> DrawerItem(tab.label, tab.icon, current == tab.route) { onSelect(tab.route) } }
             Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(3.dp).background(Neo.Ink))
             DrawerItem("Help", Icons.Outlined.HelpOutline, false) { onSelect(Routes.HELP) }
             DrawerItem("About", Icons.Outlined.Info, false) { onSelect(Routes.ABOUT) }
