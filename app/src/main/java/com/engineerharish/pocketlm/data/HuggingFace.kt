@@ -14,16 +14,7 @@ data class HfFile(val name: String, val sizeBytes: Long)
 /** Tiny client for the public Hugging Face model search. */
 object HuggingFace {
     private suspend fun get(url: String): String = withContext(Dispatchers.IO) {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 15_000
-        c.readTimeout = 20_000
-        c.setRequestProperty("User-Agent", "PocketLM-Android")
-        try {
-            check(c.responseCode == 200) { "Hugging Face said ${c.responseCode}" }
-            c.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            c.disconnect()
-        }
+        SafeHttp.get(url, maxChars = 8_000_000, connectMs = 15_000, readMs = 20_000, requireOk = true)
     }
 
     suspend fun search(query: String): Result<List<HfModel>> = runCatching {

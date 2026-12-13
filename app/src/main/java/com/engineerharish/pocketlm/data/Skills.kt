@@ -71,12 +71,7 @@ object Skills {
         }.getOrNull()
     }
 
-    private fun fetch(url: String): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 8_000; c.readTimeout = 8_000
-        c.setRequestProperty("User-Agent", "PocketLM-Android")
-        return try { c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() }
-    }
+    private fun fetch(url: String): String = SafeHttp.get(url, maxChars = 1_000_000)
 
     /** Minimal + - * / ** % and brackets parser. */
     private class Parser(val s: String) {

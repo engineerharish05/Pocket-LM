@@ -50,6 +50,7 @@ class ModelRepository(private val context: Context) {
     }
 
     private fun enqueue(url: String, name: String, wifiOnly: Boolean): Long {
+        require(url.startsWith("https://")) { "Downloads must use https." }
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(name)
             .setDescription("Model download")
@@ -160,10 +161,18 @@ class ModelRepository(private val context: Context) {
         refresh()
     }
 
-    private fun displayName(uri: Uri): String? =
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+    /** The picked file's name, cleaned so it can never point outside the models folder. */
+    private fun displayName(uri: Uri): String? {
+        val raw = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         }
+        return raw
+            ?.substringAfterLast('/')
+            ?.substringAfterLast('\\')
+            ?.filter { !it.isISOControl() }
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && it != "." && it != ".." }
+    }
 
     companion object {
         const val PART_SUFFIX = ".download"

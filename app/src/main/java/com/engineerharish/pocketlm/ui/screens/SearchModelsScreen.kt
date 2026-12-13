@@ -108,6 +108,13 @@ fun SearchModelsScreen(initialQuery: String, onBack: () -> Unit, vm: ModelsViewM
                     }
                 }
             } else {
+                item {
+                    Text(
+                        "Anyone can upload models here. Download only from makers you trust.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Neo.InkSoft,
+                    )
+                }
                 if (busy && results.isEmpty()) {
                     item { Text("Searching…", style = MaterialTheme.typography.bodyLarge, color = Neo.InkSoft) }
                 }

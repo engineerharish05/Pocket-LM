@@ -73,6 +73,10 @@ The APK appears in `app/build/outputs/apk/release/`. The first build downloads a
 
 Test builds are signed with a throwaway key in `app/signing/`. It is public, so do not use it for a Play Store release. Create your own key and update `signingConfigs` in `app/build.gradle.kts` first.
 
+## Security
+
+No backend, one permission (Internet), https only, size-limited web requests, cleaned file names, no backups. Details, known limits and how to report a problem are in [SECURITY.md](SECURITY.md).
+
 ## Privacy
 
 Chats, models and settings stay on the device. The app uses the internet only to download models, search Hugging Face, and the optional Wikipedia skill. Turn on **Offline only** in Settings to block all of it.
