@@ -16,6 +16,7 @@ data class Skill(val id: String, val name: String, val description: String, val 
 val SKILLS = listOf(
     Skill("datetime", "Date and time", "Tells the model today's date and the time.", false),
     Skill("calculator", "Calculator", "Does the maths for sums like 12*(3+4), so answers are exact.", false),
+    Skill("websearch", "Web search", "Searches the web (DuckDuckGo) and gives the model the top results.", true),
     Skill("wikipedia", "Wikipedia", "Looks up a short summary online to ground answers.", true),
 )
 
@@ -33,6 +34,28 @@ object Skills {
         if (v.isNaN() || v.isInfinite()) return null
         val shown = if (v == Math.floor(v) && Math.abs(v) < 1e15) v.toLong().toString() else String.format(Locale.US, "%.6g", v)
         return "$expr = $shown"
+    }
+
+    /** Top web results as short "title: snippet" lines, or null. */
+    suspend fun webSearch(query: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val html = fetch("https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(query.take(120), "UTF-8"))
+            val titles = Regex("""class="result__a"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).findAll(html).map { clean(it.groupValues[1]) }.toList()
+            val snippets = Regex("""class="result__snippet"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).findAll(html).map { clean(it.groupValues[1]) }.toList()
+            titles.zip(snippets).take(4).joinToString("\n") { (t, s) -> "- $t: $s" }.ifBlank { null }
+        }.getOrNull()
+    }
+
+    private fun clean(s: String) = s.replace(Regex("<[^>]+>"), "").replace("&amp;", "&").replace("&quot;", "\"").replace("&#x27;", "'").replace("&lt;", "<").replace("&gt;", ">").trim()
+
+    /** Downloads a web page or text file and returns plain text (max ~3000 characters). */
+    suspend fun fetchText(url: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            require(url.startsWith("https://"))
+            val body = fetch(url)
+            val text = if (body.trimStart().startsWith("<")) clean(body.replace(Regex("(?s)<(script|style)[^>]*>.*?</\\1>"), " ")).replace(Regex("\\s+"), " ") else body.trim()
+            text.take(3000).ifBlank { null }
+        }.getOrNull()
     }
 
     suspend fun wikipedia(query: String): String? = withContext(Dispatchers.IO) {

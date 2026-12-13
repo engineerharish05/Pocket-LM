@@ -124,6 +124,21 @@ fun SkillsScreen(onBack: () -> Unit, vm: ToolsViewModel = viewModel()) {
                     if (s.needsWeb) Box(Modifier.padding(bottom = 4.dp)) { NeoBadge("Needs internet", Neo.Blue) }
                 }
             }
+            SectionLabel("Skills from a web link")
+            var url by remember { mutableStateOf("") }
+            val loading by vm.loading.collectAsStateWithLifecycle()
+            val custom by vm.custom.collectAsStateWithLifecycle()
+            val ctx = LocalContext.current
+            LaunchedEffect(Unit) { vm.message.collect { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() } }
+            Text("Paste a link to a web page or text file with instructions. Its text is added to the model's instructions while the skill is on.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
+            NeoTextField(url, { url = it }, "https://example.com/skill.txt", Modifier.fillMaxWidth(), maxLines = 2)
+            NeoButton(if (loading) "Loading…" else "Add skill", onClick = { vm.addFromUrl(url); url = "" }, enabled = url.isNotBlank() && !loading, modifier = Modifier.fillMaxWidth())
+            custom.forEach { s ->
+                NeoCard(Modifier.fillMaxWidth(), contentPadding = 10.dp) {
+                    NeoToggleRow(s.name, s.url, checked = "custom:" + s.id in on, onCheckedChange = { vm.setSkill("custom:" + s.id, it) })
+                    NeoButton("Remove", onClick = { vm.removeCustom(s.id) }, small = true, color = Neo.Card)
+                }
+            }
             Text("Skills add short notes to your message before the model answers. They apply in Chat.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
         }
     }

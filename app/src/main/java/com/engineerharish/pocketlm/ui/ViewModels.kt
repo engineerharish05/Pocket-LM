@@ -163,12 +163,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val skills = c.settings.skills.first()
             var system = character.value?.instructions ?: ms.systemPrompt
             if ("datetime" in skills) system = (system + "\n" + com.engineerharish.pocketlm.data.Skills.dateTimeLine()).trim()
+            c.settings.customSkills.first().filter { "custom:" + it.id in skills }.forEach {
+                system = (system + "\n\nSkill \"" + it.name + "\":\n" + it.content).trim()
+            }
             val turns = buildTurns(ms.copy(systemPrompt = system), ready.model).toMutableList()
             val lastUser = turns.indexOfLast { it.role == "user" }
             if (lastUser >= 0) {
                 val raw = _messages.value.lastOrNull { it.role == Role.User }?.text.orEmpty()
                 val extras = mutableListOf<String>()
                 if ("calculator" in skills) com.engineerharish.pocketlm.data.Skills.calculate(raw)?.let { extras += "Calculator result (exact): $it" }
+                if ("websearch" in skills && !c.settings.app.first().offlineOnly && raw.length > 3)
+                    com.engineerharish.pocketlm.data.Skills.webSearch(raw)?.let { extras += "Web results:\n$it" }
                 if ("wikipedia" in skills && !c.settings.app.first().offlineOnly && raw.length > 3)
                     com.engineerharish.pocketlm.data.Skills.wikipedia(raw)?.let { extras += "Wikipedia says: $it" }
                 if (extras.isNotEmpty()) turns[lastUser] = turns[lastUser].copy(content = turns[lastUser].content + "\n\n[" + extras.joinToString(" ") + "]")
@@ -512,6 +517,29 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
     val skills = c.settings.skills.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     val offline = c.settings.app.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     fun setSkill(id: String, on: Boolean) { viewModelScope.launch { c.settings.setSkill(id, on) } }
+    val custom = c.settings.customSkills.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val message = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val loading = MutableStateFlow(false)
+
+    fun addFromUrl(url: String) {
+        val u = url.trim()
+        viewModelScope.launch {
+            if (c.settings.app.first().offlineOnly) { message.tryEmit("Offline only is on. Turn it off in Settings first."); return@launch }
+            if (!u.startsWith("https://")) { message.tryEmit("The link must start with https://"); return@launch }
+            loading.value = true
+            val text = com.engineerharish.pocketlm.data.Skills.fetchText(u)
+            loading.value = false
+            if (text == null) { message.tryEmit("Couldn't read that link."); return@launch }
+            val name = u.removePrefix("https://").substringBefore('?').trimEnd('/').substringAfterLast('/').substringBeforeLast('.').ifBlank { "Skill" }.take(30)
+            val id = System.currentTimeMillis().toString()
+            c.settings.saveCustomSkills(custom.value + com.engineerharish.pocketlm.data.CustomSkill(id, name, u, text))
+            c.settings.setSkill("custom:$id", true)
+        }
+    }
+
+    fun removeCustom(id: String) {
+        viewModelScope.launch { c.settings.saveCustomSkills(custom.value.filter { it.id != id }); c.settings.setSkill("custom:$id", false) }
+    }
     fun sendToChat(text: String) { c.draftInbox.value = text }
 }
 

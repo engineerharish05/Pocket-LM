@@ -22,6 +22,9 @@ data class AppSettings(
 )
 
 /** Settings saved separately for each model file. */
+/** A skill loaded from a web link: its text is added to the model's instructions while it is on. */
+data class CustomSkill(val id: String, val name: String, val url: String, val content: String)
+
 data class LoraRef(val name: String, val enabled: Boolean = true, val strength: Float = 1f)
 
 data class ModelSettings(
@@ -88,6 +91,7 @@ class SettingsRepository(private val context: Context) {
         val DEFAULT_MODEL = stringPreferencesKey("default_model")
         val LAST_MODEL = stringPreferencesKey("last_model")
         val SKILLS = stringPreferencesKey("skills")
+        val CUSTOM_SKILLS = stringPreferencesKey("custom_skills")
         val CHARACTERS = stringPreferencesKey("characters")
         val ACTIVE_CHARACTER = stringPreferencesKey("active_character")
         fun model(fileName: String) = stringPreferencesKey("model:$fileName")
@@ -110,6 +114,21 @@ class SettingsRepository(private val context: Context) {
             val cur = (p[Keys.SKILLS] ?: "datetime,calculator").split(",").filter { it.isNotBlank() }.toMutableSet()
             if (on) cur.add(id) else cur.remove(id)
             p[Keys.SKILLS] = cur.joinToString(",")
+        }
+    }
+
+    val customSkills: Flow<List<CustomSkill>> = context.dataStore.data.map { p ->
+        runCatching {
+            val a = org.json.JSONArray(p[Keys.CUSTOM_SKILLS] ?: "[]")
+            (0 until a.length()).map { a.getJSONObject(it).let { o -> CustomSkill(o.getString("id"), o.getString("name"), o.getString("url"), o.getString("content")) } }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun saveCustomSkills(list: List<CustomSkill>) {
+        context.dataStore.edit { p ->
+            p[Keys.CUSTOM_SKILLS] = org.json.JSONArray().apply {
+                list.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("url", it.url).put("content", it.content)) }
+            }.toString()
         }
     }
 
