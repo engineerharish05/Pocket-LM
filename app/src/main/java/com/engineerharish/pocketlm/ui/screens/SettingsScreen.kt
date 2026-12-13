@@ -40,7 +40,7 @@ import com.engineerharish.pocketlm.ui.components.SectionLabel
 import com.engineerharish.pocketlm.ui.theme.Neo
 
 @Composable
-fun SettingsScreen(onOpenModels: () -> Unit, vm: SettingsViewModel = viewModel()) {
+fun SettingsScreen(onOpenModels: () -> Unit, onOpenAbout: () -> Unit, vm: SettingsViewModel = viewModel()) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val models by vm.models.collectAsStateWithLifecycle()
     var pickerOpen by remember { mutableStateOf(false) }
@@ -140,6 +140,7 @@ fun SettingsScreen(onOpenModels: () -> Unit, vm: SettingsViewModel = viewModel()
                     "Runs open models on your phone with llama.cpp. Your chats never leave the device.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                NeoButton("Privacy, licences, report a bug", onClick = onOpenAbout, color = Neo.Card, small = true, modifier = Modifier.padding(top = 8.dp))
             }
         }
     }

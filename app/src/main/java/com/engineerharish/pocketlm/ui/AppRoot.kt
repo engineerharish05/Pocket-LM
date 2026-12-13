@@ -46,6 +46,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.engineerharish.pocketlm.ui.screens.BenchmarkScreen
+import com.engineerharish.pocketlm.ui.screens.AboutScreen
 import com.engineerharish.pocketlm.ui.screens.AudioScribeScreen
 import com.engineerharish.pocketlm.ui.screens.SkillsScreen
 import com.engineerharish.pocketlm.ui.screens.PhoneActionsScreen
@@ -70,6 +71,7 @@ object Routes {
     const val SCRIBE = "scribe"
     const val SKILLS = "skills"
     const val PHONE = "phone"
+    const val ABOUT = "about"
     const val MODEL = "model/{name}"
     const val MODEL_SETTINGS = "model/{name}/settings"
     fun model(fileName: String) = "model/${Uri.encode(fileName)}"
@@ -101,6 +103,7 @@ fun AppRoot() {
     val route = entry?.destination?.route
     val currentTab = when {
         route == null -> Routes.CHAT
+        route == Routes.ABOUT -> Routes.SETTINGS
         route.startsWith("model") -> Routes.MODELS
         route in listOf(Routes.CHARACTERS, Routes.PROMPT_LAB, Routes.BENCHMARK, Routes.SCRIBE, Routes.SKILLS, Routes.PHONE) -> Routes.TOOLS
         else -> route
@@ -131,8 +134,9 @@ fun AppRoot() {
             composable(Routes.SKILLS) { SkillsScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.PHONE) { PhoneActionsScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.BENCHMARK) { BenchmarkScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.ABOUT) { AboutScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.SETTINGS) {
-                SettingsScreen(onOpenModels = { nav.openTab(Routes.MODELS) })
+                SettingsScreen(onOpenModels = { nav.openTab(Routes.MODELS) }, onOpenAbout = { nav.navigate(Routes.ABOUT) })
             }
             composable(Routes.MODEL, arguments = nameArg) {
                 ModelDetailScreen(
