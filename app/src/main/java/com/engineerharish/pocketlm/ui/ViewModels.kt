@@ -11,6 +11,7 @@ import com.engineerharish.pocketlm.data.CatalogModel
 import com.engineerharish.pocketlm.data.Character
 import com.engineerharish.pocketlm.data.LoadState
 import com.engineerharish.pocketlm.data.LocalModel
+import com.engineerharish.pocketlm.data.MMPROJ_PREFIX
 import com.engineerharish.pocketlm.data.LoraRef
 import com.engineerharish.pocketlm.data.ModelSettings
 import com.engineerharish.pocketlm.data.SettingsRepository
@@ -55,6 +56,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val c = app.container
 
     val loadState: StateFlow<LoadState> = c.session.state
+    val homeSeed: StateFlow<Int> = c.homeSeed
     val models: StateFlow<List<LocalModel>> = c.models.models
     val character: StateFlow<Character?> = kotlinx.coroutines.flow.combine(c.settings.characters, c.settings.activeCharacterId) { list, id ->
         list.firstOrNull { it.id == id }
@@ -421,6 +423,16 @@ class ModelsViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelDownload(id: Long) {
         viewModelScope.launch {
             c.models.cancelDownload(id)
+            c.models.refresh()
+        }
+    }
+
+    /** Cancels a model download by file name, including its image (mmproj) file if it has one. */
+    fun cancelDownloadsFor(fileName: String) {
+        viewModelScope.launch {
+            downloads.value
+                .filter { it.fileName == fileName || it.fileName == MMPROJ_PREFIX + fileName }
+                .forEach { c.models.cancelDownload(it.id) }
             c.models.refresh()
         }
     }

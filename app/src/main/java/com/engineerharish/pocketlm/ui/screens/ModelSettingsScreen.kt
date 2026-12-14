@@ -85,7 +85,7 @@ private fun BasicTab(s: ModelSettings, update: ((ModelSettings) -> ModelSettings
     NeoTextField(
         value = s.systemPrompt,
         onValueChange = { v -> update { it.copy(systemPrompt = v) } },
-        placeholder = "e.g. You are a patient VLSI tutor.",
+        placeholder = "e.g. You are a patient teacher who explains things simply.",
         modifier = Modifier.fillMaxWidth(),
         minLines = 4,
         maxLines = 10,
@@ -173,7 +173,7 @@ private fun FineTuneTab(
     NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) {
         Text("Fine-tune adapters", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Add small LoRA files (.gguf) that teach this model a new skill, like Verilog help or Tamil chat. They must be made for this exact model. Train one on Colab, copy it to your phone, then add it here.",
+            "Add small LoRA files (.gguf) that teach this model a new skill, like a school subject or Tamil chat. They must be made for this exact model. Train one on Colab, copy it to your phone, then add it here.",
             style = MaterialTheme.typography.bodyMedium,
         )
     }

@@ -36,6 +36,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.engineerharish.pocketlm.data.CATALOG
 import com.engineerharish.pocketlm.data.CatalogModel
 import com.engineerharish.pocketlm.data.DownloadInfo
+import com.engineerharish.pocketlm.data.MMPROJ_PREFIX
 import com.engineerharish.pocketlm.data.Fit
 import com.engineerharish.pocketlm.data.LoadState
 import com.engineerharish.pocketlm.data.LocalModel
@@ -142,12 +143,17 @@ fun ModelsScreen(onOpenModel: (String) -> Unit, onSearch: (String) -> Unit, vm: 
                     )
                 }
                 items(CATALOG, key = { it.id }) { cm ->
+                    val busy = downloads.any { (it.fileName == cm.fileName || it.fileName == MMPROJ_PREFIX + cm.fileName) && !it.failed }
                     val state = when {
+                        busy -> "Downloading…"
                         models.any { it.fileName == cm.fileName } -> "Downloaded"
-                        downloads.any { it.fileName == cm.fileName && !it.failed } -> "Downloading…"
                         else -> null
                     }
-                    CatalogCard(cm, fitFor(cm.totalBytes, vm.ramBytes), state, onDownload = { vm.download(cm) })
+                    CatalogCard(
+                        cm, fitFor(cm.totalBytes, vm.ramBytes), state,
+                        onDownload = { vm.download(cm) },
+                        onCancel = if (busy) ({ vm.cancelDownloadsFor(cm.fileName) }) else null,
+                    )
                 }
             }
         }
@@ -194,7 +200,7 @@ private fun DownloadCard(d: DownloadInfo, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun CatalogCard(cm: CatalogModel, fit: Fit, state: String?, onDownload: () -> Unit) {
+private fun CatalogCard(cm: CatalogModel, fit: Fit, state: String?, onDownload: () -> Unit, onCancel: (() -> Unit)? = null) {
     NeoCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(cm.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -202,12 +208,15 @@ private fun CatalogCard(cm: CatalogModel, fit: Fit, state: String?, onDownload: 
         }
         Text("${cm.maker} · ${formatBytes(cm.totalBytes)}${if (cm.isVision) " · sees images" else ""}", style = MaterialTheme.typography.labelSmall, color = Neo.InkSoft)
         Text(cm.blurb, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 6.dp))
-        NeoButton(
-            state ?: "Download",
-            onClick = onDownload,
-            enabled = state == null,
-            icon = if (state == null) Icons.Outlined.Download else null,
-            small = true,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            NeoButton(
+                state ?: "Download",
+                onClick = onDownload,
+                enabled = state == null,
+                icon = if (state == null) Icons.Outlined.Download else null,
+                small = true,
+            )
+            if (onCancel != null) NeoButton("Cancel", onClick = onCancel, color = Neo.Red, small = true)
+        }
     }
 }

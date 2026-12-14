@@ -12,6 +12,12 @@ import com.engineerharish.pocketlm.ui.theme.Neo
 import com.engineerharish.pocketlm.ui.theme.PocketLmTheme
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        // Each time the app is opened (or brought back), pick a new home greeting.
+        application.container.homeSeed.value = kotlin.random.Random.nextInt(0, 100_000)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         val bar = SystemBarStyle.light(Neo.Page.toArgb(), Neo.Page.toArgb())

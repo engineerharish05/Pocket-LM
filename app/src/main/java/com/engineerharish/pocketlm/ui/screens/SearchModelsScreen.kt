@@ -86,9 +86,10 @@ fun SearchModelsScreen(initialQuery: String, onBack: () -> Unit, vm: ModelsViewM
                 }
                 items(files.second, key = { "f" + it.name }) { f ->
                     val fit = fitFor(f.sizeBytes, vm.ramBytes)
+                    val busy = downloads.any { it.fileName == f.name && !it.failed }
                     val state = when {
+                        busy -> "Downloading…"
                         models.any { it.fileName == f.name } -> "Downloaded"
-                        downloads.any { it.fileName == f.name && !it.failed } -> "Downloading…"
                         else -> null
                     }
                     NeoCard(Modifier.fillMaxWidth()) {
@@ -97,14 +98,16 @@ fun SearchModelsScreen(initialQuery: String, onBack: () -> Unit, vm: ModelsViewM
                             NeoBadge(fit.label, fit.color())
                         }
                         Text(formatBytes(f.sizeBytes), style = MaterialTheme.typography.labelSmall, color = Neo.InkSoft)
-                        NeoButton(
-                            state ?: "Download",
-                            onClick = { vm.downloadHf(files.first, f) },
-                            enabled = state == null,
-                            small = true,
-                            icon = if (state == null) Icons.Outlined.Download else null,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
+                        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            NeoButton(
+                                state ?: "Download",
+                                onClick = { vm.downloadHf(files.first, f) },
+                                enabled = state == null,
+                                small = true,
+                                icon = if (state == null) Icons.Outlined.Download else null,
+                            )
+                            if (busy) NeoButton("Cancel", onClick = { vm.cancelDownloadsFor(f.name) }, color = Neo.Red, small = true)
+                        }
                     }
                 }
             } else {

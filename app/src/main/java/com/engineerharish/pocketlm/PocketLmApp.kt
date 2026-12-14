@@ -29,6 +29,8 @@ class AppContainer(context: Context) {
     /** Asks the chat page to start a new chat or open a saved one (from the side menu or history page). */
     val chatRequest = kotlinx.coroutines.flow.MutableStateFlow<com.engineerharish.pocketlm.data.ChatRequest?>(null)
     /** Text another screen wants placed in the chat box (e.g. from Audio Scribe). */
+    /** Changes every time the app is opened, so the home screen greets differently each time. */
+    val homeSeed = kotlinx.coroutines.flow.MutableStateFlow(kotlin.random.Random.nextInt(0, 100_000))
     val draftInbox = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
 

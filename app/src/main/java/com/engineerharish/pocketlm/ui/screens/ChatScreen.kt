@@ -94,6 +94,18 @@ import com.engineerharish.pocketlm.ui.components.neo
 import com.engineerharish.pocketlm.ui.splitThinking
 import com.engineerharish.pocketlm.ui.theme.Neo
 
+/** A different greeting each time the app is opened. */
+private val HOME_MESSAGES = listOf(
+    "Hi! Ask me anything." to "The AI runs fully on your phone, and your chats stay on it.",
+    "What shall we figure out today?" to "Small questions, big ones, all welcome. It all stays on this phone.",
+    "Hello there!" to "Your own AI, no account and no cloud. Just ask.",
+    "Ready when you are." to "Ask, write, learn or brainstorm. Nothing leaves your phone.",
+    "Got something on your mind?" to "Type it below. Your chats are saved only on this phone.",
+    "Let's make something." to "An email, a plan, a poem or a quick answer. Just say what you need.",
+    "Curious about something?" to "Ask me to explain it like you're five, or like an expert.",
+    "Good to see you!" to "Pick a model, ask a question, and let's get going.",
+)
+
 private val SUGGESTIONS = listOf(
     "Explain how rainbows form",
     "Help me write a polite email",
@@ -104,6 +116,7 @@ private val SUGGESTIONS = listOf(
 @Composable
 fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
     val messages by vm.messages.collectAsStateWithLifecycle()
+    val homeSeed by vm.homeSeed.collectAsStateWithLifecycle()
     val generating by vm.generating.collectAsStateWithLifecycle()
     val load by vm.loadState.collectAsStateWithLifecycle()
     val draft by vm.draft.collectAsStateWithLifecycle()
@@ -150,6 +163,7 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
                 load = load,
                 hasModels = models.isNotEmpty(),
                 characterName = character?.name,
+                greeting = HOME_MESSAGES[homeSeed % HOME_MESSAGES.size],
                 onOpenModels = onOpenModels,
                 onSuggestion = vm::setDraft,
                 modifier = Modifier.weight(1f),
@@ -253,6 +267,12 @@ private fun ChatHeader(
         ) {
             Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = Neo.Ink, modifier = Modifier.size(30.dp))
         }
+        Box(
+            Modifier.size(54.dp).neo(color = Neo.Card, radius = 16.dp, shadow = 3.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(painterResource(R.drawable.ic_logo), contentDescription = "Pocket LM", modifier = Modifier.size(36.dp))
+        }
         Box(Modifier.weight(1f)) {
         Row(
             Modifier
@@ -343,6 +363,7 @@ private fun EmptyChat(
     load: LoadState,
     hasModels: Boolean,
     characterName: String?,
+    greeting: Pair<String, String>,
     onOpenModels: () -> Unit,
     onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -354,9 +375,9 @@ private fun EmptyChat(
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
     ) {
         NeoCard(color = Neo.Yellow, modifier = Modifier.fillMaxWidth()) {
-            Text("Hi! Ask me anything.", style = MaterialTheme.typography.headlineLarge)
+            Text(greeting.first, style = MaterialTheme.typography.headlineLarge)
             Text(
-                "The AI runs fully on your phone, and your chats stay on it.",
+                greeting.second,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 6.dp),
             )

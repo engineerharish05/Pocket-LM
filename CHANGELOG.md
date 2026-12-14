@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.3.0
+- Cancel button next to a downloading model (Models and search results). A new greeting on the home screen each time the app is opened. Logo back in a curved box on the chat header. Model settings examples are general, not VLSI.
 - Signed with a private release key for official releases; added logo, code of conduct and third-party notices.
 - Chat history: long-press a chat (side menu or history page) to rename or delete it. Chats now sit in curved boxes.
 - Pixel progress bar with a percentage for model downloads and model loading. The filling pixel blinks when things are slow or waiting.
