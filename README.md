@@ -76,7 +76,11 @@ The APK appears in `app/build/outputs/apk/release/`. The first build downloads a
 
 ## Signing
 
-Test builds are signed with a throwaway key in `app/signing/`. It is public, so do not use it for a Play Store release. Create your own key and update `signingConfigs` in `app/build.gradle.kts` first.
+Builds from this repo are signed with a throwaway test key in `app/signing/`. It is public on purpose so anyone can build and install the app. That also means these builds are **not official releases**: anyone could sign an app with the same key. If you publish your own version, create your own private key and update `signingConfigs` in `app/build.gradle.kts` first.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Security
 
