@@ -86,6 +86,10 @@ No backend, one permission (Internet), https only, size-limited web requests, cl
 
 Chats, models and settings stay on the device. The app uses the internet only to download models, search Hugging Face, and the optional web skills (web search, Wikipedia, skills from a link). Read the full text in [docs/PRIVACY.md](docs/PRIVACY.md). Turn on **Offline only** in Settings to block all of it.
 
+## Licence
+
+MIT. See [LICENSE](LICENSE). Models and llama.cpp have their own licences.
+
 ## Credits
 
 Models belong to their makers and are licensed separately; check each model's page on Hugging Face.
