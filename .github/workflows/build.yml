@@ -53,6 +53,14 @@ jobs:
         run: |
           if [ -n "$KS" ]; then
             echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+            # Secrets pasted into GitHub often carry a stray space or new line; remove them.
+            KS_PASS=$(printf %s "$KS_PASS" | tr -d '\r\n ')
+            KEY_PASS=$(printf %s "$KEY_PASS" | tr -d '\r\n ')
+            KS_ALIAS=$(printf %s "$KS_ALIAS" | tr -d '\r\n ')
+            if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KS_PASS" -alias "$KS_ALIAS" > /dev/null 2>&1; then
+              echo "::error::The release key secrets do not open the keystore. Re-enter RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_PASSWORD and RELEASE_KEY_ALIAS (alias is pocketlm) exactly, with no spaces."
+              exit 1
+            fi
             {
               echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
               echo "RELEASE_KEYSTORE_PASSWORD=$KS_PASS"
