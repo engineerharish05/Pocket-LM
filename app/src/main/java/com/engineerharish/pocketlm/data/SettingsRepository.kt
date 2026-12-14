@@ -118,7 +118,12 @@ class SettingsRepository(private val context: Context) {
     val onboarded: Flow<Boolean?> = context.dataStore.data.map { it[Keys.ONBOARDED] ?: false }
 
     suspend fun clearAll() {
-        context.dataStore.edit { it.clear() }
+        // Keep "welcome tour seen" so Reset doesn't send the person back to the tour.
+        context.dataStore.edit {
+            val seen = it[Keys.ONBOARDED]
+            it.clear()
+            if (seen != null) it[Keys.ONBOARDED] = seen
+        }
     }
 
     val skills: Flow<Set<String>> = context.dataStore.data.map { (it[Keys.SKILLS] ?: "datetime,calculator,phone").split(",").filter { s -> s.isNotBlank() }.toSet() }

@@ -95,7 +95,11 @@ class ModelRepository(private val context: Context) {
                     DownloadManager.STATUS_SUCCESSFUL -> {
                         // Move the finished file into place, then forget the download entry.
                         val part = File(dir, title + PART_SUFFIX)
-                        if (part.exists()) part.renameTo(File(dir, title))
+                        if (part.exists()) {
+                            // A real model starts with "GGUF". Anything else (for example an error page) is thrown away.
+                            val ok = runCatching { part.inputStream().use { i -> ByteArray(4).also { b -> i.read(b) }.toString(Charsets.US_ASCII) == "GGUF" } }.getOrDefault(false)
+                            if (ok) part.renameTo(File(dir, title)) else part.delete()
+                        }
                         downloadManager.remove(id)
                     }
                     DownloadManager.STATUS_FAILED ->
