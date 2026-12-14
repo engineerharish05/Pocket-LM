@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="120" alt="Pocket LM logo"></p>
+
 # Pocket LM
 
 Run open-source AI models on your Android phone, fully offline, with a simple neubrutalist UI (cream, thick borders, hard shadows).
@@ -76,7 +78,7 @@ The APK appears in `app/build/outputs/apk/release/`. The first build downloads a
 
 ## Signing
 
-Builds from this repo are signed with a throwaway test key in `app/signing/`. It is public on purpose so anyone can build and install the app. That also means these builds are **not official releases**: anyone could sign an app with the same key. If you publish your own version, create your own private key and update `signingConfigs` in `app/build.gradle.kts` first.
+Official releases (tags like `v0.3.0`) are signed with the maintainer's private key, kept in GitHub secrets. Other builds from this repo are signed with a throwaway test key in `app/signing/`. It is public on purpose so anyone can build and install the app. That also means these builds are **not official releases**: anyone could sign an app with the same key. If you publish your own version, create your own private key and update `signingConfigs` in `app/build.gradle.kts` first.
 
 ## Contributing
 

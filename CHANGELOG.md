@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.3.0
+- Signed with a private release key for official releases; added logo, code of conduct and third-party notices.
 - Chat history: long-press a chat (side menu or history page) to rename or delete it. Chats now sit in curved boxes.
 - Pixel progress bar with a percentage for model downloads and model loading. The filling pixel blinks when things are slow or waiting.
 - Animated thinking dots while the model is working.

@@ -37,6 +37,16 @@ android {
             keyAlias = "openpocket"
             keyPassword = "openpocket"
         }
+        // The real release key. It is never in the repo: CI writes it from GitHub secrets
+        // and passes these variables. Without them the build falls back to the test key.
+        System.getenv("RELEASE_KEYSTORE_FILE")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -44,7 +54,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("test")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("test")
         }
         debug {
             signingConfig = signingConfigs.getByName("test")
