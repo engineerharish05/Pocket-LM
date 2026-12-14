@@ -106,6 +106,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 when (r) {
                     ChatRequest.New -> newChat()
                     is ChatRequest.Open -> openChat(r.id)
+                    is ChatRequest.Deleted -> if (r.id == chatId) newChat()
                 }
             }
         }
@@ -217,8 +218,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun speak(text: String) = c.speaker.speak(splitThinking(text).answer)
 
     private fun generate() {
+        // Marked busy right away, so a second message can't start while the model is still loading.
+        _generating.value = true
         job = viewModelScope.launch {
-            val ready = ensureModel() ?: return@launch
+            try {
+                runGeneration()
+            } finally {
+                _generating.value = false
+            }
+        }
+    }
+
+    private suspend fun runGeneration() {
+        run {
+            val ready = ensureModel() ?: return
             val ms = c.settings.modelSettings(ready.model.fileName).first()
             val skills = c.settings.skills.first()
             var system = character.value?.instructions ?: ms.systemPrompt
@@ -431,6 +444,10 @@ class ModelConfigViewModel(app: Application, handle: SavedStateHandle) : Android
     val model: LocalModel? = c.models.find(fileName)
     val loadState = c.session.state
     val ramBytes: Long = deviceRamBytes(app)
+    /** True while a character is chosen: its instructions replace this model's Personality text. */
+    val characterActive: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(c.settings.characters, c.settings.activeCharacterId) { list, id ->
+        id != null && list.any { it.id == id }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val _settings = MutableStateFlow<ModelSettings?>(null)
     val settings: StateFlow<ModelSettings?> = _settings.asStateFlow()
@@ -536,9 +553,10 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
 
     fun runLab(instruction: String, text: String, temperature: Float, maxTokens: Int) {
         if (running.value || text.isBlank()) return
+        running.value = true
         job = viewModelScope.launch {
-            val ready = ensure() ?: return@launch
-            running.value = true
+            val ready = ensure()
+            if (ready == null) { running.value = false; return@launch }
             output.value = ""
             val sb = StringBuilder()
             val params = ready.model.let { c.settings.modelSettings(it.fileName).first() }.sampling().copy(temperature = temperature, maxTokens = maxTokens)
@@ -558,9 +576,10 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
 
     fun runBenchmark() {
         if (running.value) return
+        running.value = true
         job = viewModelScope.launch {
-            val ready = ensure() ?: return@launch
-            running.value = true
+            val ready = ensure()
+            if (ready == null) { running.value = false; return@launch }
             var tps = 0.0
             try {
                 val params = com.engineerharish.pocketlm.engine.SamplingParams(0f, 0.9f, 40, 1.0f, 96)
@@ -588,6 +607,7 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             if (c.settings.app.first().offlineOnly) { message.tryEmit("Offline only is on. Turn it off in Settings first."); return@launch }
             if (!u.startsWith("https://")) { message.tryEmit("The link must start with https://"); return@launch }
+            if (custom.value.any { it.url == u }) { message.tryEmit("That skill is already added."); return@launch }
             loading.value = true
             val text = com.engineerharish.pocketlm.data.Skills.fetchText(u)
             loading.value = false
@@ -649,8 +669,9 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
     init { refresh() }
 
     fun refresh() { viewModelScope.launch { _chats.value = c.chats.list() } }
-    fun delete(id: String) { viewModelScope.launch { c.chats.delete(id); refresh() } }
-    fun deleteAll() { viewModelScope.launch { c.chats.deleteAll(); refresh() } }
+    fun delete(id: String) { viewModelScope.launch { c.chats.delete(id); c.chatRequest.value = ChatRequest.Deleted(id); refresh() } }
+    fun rename(id: String, title: String) { viewModelScope.launch { c.chats.rename(id, title); refresh() } }
+    fun deleteAll() { viewModelScope.launch { c.chats.deleteAll(); c.chatRequest.value = ChatRequest.New; refresh() } }
     fun open(id: String) { c.chatRequest.value = ChatRequest.Open(id) }
 }
 

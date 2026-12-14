@@ -18,7 +18,12 @@ object LlamaBridge {
         fun onToken(bytes: ByteArray): Boolean
     }
 
-    external fun nativeLoad(path: String, nCtx: Int, nThreads: Int, nGpuLayers: Int): Long
+    fun interface ProgressCallback {
+        /** Model loading progress, 0.0 to 1.0. */
+        fun onProgress(fraction: Float)
+    }
+
+    external fun nativeLoad(path: String, nCtx: Int, nThreads: Int, nGpuLayers: Int, progress: ProgressCallback?): Long
     external fun nativeLoadVision(handle: Long, mmprojPath: String, nThreads: Int): Boolean
     external fun nativeAddLora(handle: Long, path: String, scale: Float): Boolean
     external fun nativeFree(handle: Long)

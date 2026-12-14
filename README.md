@@ -2,7 +2,7 @@
 
 Run open-source AI models on your Android phone, fully offline, with a simple neubrutalist UI (cream, thick borders, hard shadows).
 
-Chat with text or pictures, keep your own characters, and download models straight from Hugging Face. After the first download, nothing you type leaves your phone.
+Chat with text or pictures, keep your own characters, and download models straight from Hugging Face. Chatting runs on the phone itself: nothing you type leaves it, unless you switch on a web skill (web search, Wikipedia or a skill from a link).
 
 Built with Kotlin, Jetpack Compose and [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
@@ -20,14 +20,14 @@ New builds install over old ones and keep your downloaded models. Every push to 
 
 | Area | Features |
 |---|---|
-| **Chat** | Streamed replies, stop, retry, edit, copy, read aloud, voice typing, model switcher in the header, thinking models show their thoughts in a fold-out chip |
+| **Chat** | Side menu navigation, animated thinking dots, pixel progress bar with percentage while a model loads or downloads, streamed replies, stop, retry, edit, copy, read aloud, voice typing, model switcher in the header, thinking models show their thoughts in a fold-out chip |
 | **Image chat** | Attach a photo and ask about it with vision models (SmolVLM, or any model plus its mmproj file) |
-| **Models** | Four starter models with "Runs well / Might be slow / Too big" labels, Hugging Face GGUF search, import any `.gguf` file, background downloads, delete |
+| **Models** | Six starter models with "Runs well / Might be slow / Too big" labels, Hugging Face GGUF search, import any `.gguf` file, background downloads, delete |
 | **Model setup** | Memory length, personality, creativity, reply length, thinking on/off, temperature, Top-P, Top-K, repeat penalty, max tokens, CPU threads, reset |
 | **Fine-tune** | Add LoRA adapters (`.gguf`) per model and set each one's strength |
 | **Characters** | Create assistant or roleplay personas, seven general-purpose ones in the store (Teacher, Friendly Chat, Writing Helper and more), first message on new chats |
 | **Tools** | Prompt Lab, Benchmark (saved leaderboard), Audio Scribe (speech to text and translate), Skills (date and time, calculator, web search, Wikipedia, load from a web link), Phone actions (buttons, and ask in Chat: "set a timer for 10 minutes", "navigate to ..."; you confirm each one) |
-| **Chat history** | Chats saved only on your phone, recent chats in the side menu, full history page, delete one or all, switch off in Settings |
+| **Chat history** | Chats saved only on your phone, recent chats in the side menu, full history page, long-press a chat to rename or delete, switch off in Settings |
 | **Welcome & Help** | First-launch welcome tour, Help page with common questions, splash screen, back-twice-to-exit |
 | **Settings** | Offline only, read replies aloud, Wi-Fi-only downloads, default model, storage, permissions summary |
 | **About** | Privacy policy, licences, "AI can be wrong" notice, Report a bug (opens a pre-filled GitHub issue) |
@@ -55,9 +55,13 @@ app/src/main/cpp/            llama.cpp JNI bridge (C++). llama.cpp is fetched at
 app/src/main/java/com/engineerharish/pocketlm/
   engine/                    LlamaBridge (JNI) and LlamaEngine (background thread, token stream)
   data/                      model files, downloads, settings, characters, skills, Hugging Face client
-  ui/                        navigation, view models, theme, neubrutalist components
-  ui/screens/                Chat, Models, Model setup, Tools, Characters, Settings and tool screens
-.github/workflows/build.yml  builds the APK and publishes it to Releases
+  ui/                        navigation and side menu, view models, theme, neubrutalist components
+  ui/screens/                Chat, History, Models, Model setup, Tools, Characters, Settings, Help, About
+app/src/test/                unit tests for the pure logic (phone actions, calculator)
+docs/                        ARCHITECTURE.md and PRIVACY.md
+.github/workflows/build.yml  runs the tests, builds the APK and publishes it to Releases
+CHANGELOG.md                 what changed in each version
+CONTRIBUTING.md              how to build, test and send a change
 ```
 
 ## Build it yourself
@@ -80,7 +84,7 @@ No backend, one permission (Internet), https only, size-limited web requests, cl
 
 ## Privacy
 
-Chats, models and settings stay on the device. The app uses the internet only to download models, search Hugging Face, and the optional Wikipedia skill. Turn on **Offline only** in Settings to block all of it.
+Chats, models and settings stay on the device. The app uses the internet only to download models, search Hugging Face, and the optional web skills (web search, Wikipedia, skills from a link). Read the full text in [docs/PRIVACY.md](docs/PRIVACY.md). Turn on **Offline only** in Settings to block all of it.
 
 ## Credits
 

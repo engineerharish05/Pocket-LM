@@ -25,7 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.engineerharish.pocketlm.data.ChatSummary
 import com.engineerharish.pocketlm.ui.HistoryViewModel
+import com.engineerharish.pocketlm.ui.components.ChatMenuDialog
+import com.engineerharish.pocketlm.ui.components.DeleteChatDialog
+import com.engineerharish.pocketlm.ui.components.RenameChatDialog
 import com.engineerharish.pocketlm.ui.components.NeoButton
 import com.engineerharish.pocketlm.ui.components.NeoCard
 import com.engineerharish.pocketlm.ui.components.NeoIconButton
@@ -41,6 +45,8 @@ private fun whenText(ts: Long): String = SimpleDateFormat("d MMM, h:mm a", Local
 fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit, onOpen: () -> Unit) {
     val chats by vm.chats.collectAsStateWithLifecycle()
     val saving by vm.saving.collectAsStateWithLifecycle()
+    var menuFor by remember { mutableStateOf<ChatSummary?>(null) }
+    var renameFor by remember { mutableStateOf<ChatSummary?>(null) }
     var deleteId by remember { mutableStateOf<String?>(null) }
     var deleteAll by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.refresh() }
@@ -85,7 +91,7 @@ fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit, onOpen: () -> Unit) 
                 }
             }
             items(chats, key = { it.id }) { ch ->
-                NeoCard(Modifier.fillMaxWidth(), onClick = { vm.open(ch.id); onOpen() }) {
+                NeoCard(Modifier.fillMaxWidth(), onClick = { vm.open(ch.id); onOpen() }, onLongClick = { menuFor = ch }, radius = 22.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(ch.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
@@ -98,15 +104,14 @@ fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit, onOpen: () -> Unit) 
         }
     }
 
+    menuFor?.let { ch ->
+        ChatMenuDialog(ch.title, onRename = { renameFor = ch; menuFor = null }, onDelete = { deleteId = ch.id; menuFor = null }, onDismiss = { menuFor = null })
+    }
+    renameFor?.let { ch ->
+        RenameChatDialog(ch.title, onSave = { vm.rename(ch.id, it); renameFor = null }, onDismiss = { renameFor = null })
+    }
     deleteId?.let { id ->
-        AlertDialog(
-            onDismissRequest = { deleteId = null },
-            containerColor = Neo.Card,
-            title = { Text("Delete this chat?") },
-            text = { Text("It is removed from this phone and can't be brought back.") },
-            confirmButton = { TextButton(onClick = { vm.delete(id); deleteId = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Cancel") } },
-        )
+        DeleteChatDialog(onConfirm = { vm.delete(id); deleteId = null }, onDismiss = { deleteId = null })
     }
     if (deleteAll) {
         AlertDialog(

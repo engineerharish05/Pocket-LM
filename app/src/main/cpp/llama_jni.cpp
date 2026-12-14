@@ -81,9 +81,28 @@ size_t utf8_complete_len(const std::string &s) {
 
 extern "C" {
 
+// Reports model-loading progress (0..1) back to Kotlin. llama.cpp calls this on the loading thread.
+struct LoadProgress {
+    JNIEnv *env;
+    jobject cb;
+    jmethodID mid;
+    int last;
+};
+
+static bool load_progress(float p, void *user) {
+    auto *lp = static_cast<LoadProgress *>(user);
+    int pct = static_cast<int>(p * 100.0f);
+    if (lp->cb && pct != lp->last) {
+        lp->last = pct;
+        lp->env->CallVoidMethod(lp->cb, lp->mid, p);
+        if (lp->env->ExceptionCheck()) lp->env->ExceptionClear();
+    }
+    return true;  // keep loading
+}
+
 JNIEXPORT jlong JNICALL
 Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeLoad(
-        JNIEnv *env, jobject, jstring jpath, jint n_ctx, jint n_threads, jint n_gpu_layers) {
+        JNIEnv *env, jobject, jstring jpath, jint n_ctx, jint n_threads, jint n_gpu_layers, jobject progress) {
     std::call_once(g_backend_once, [] {
         llama_log_set(log_callback, nullptr);
         llama_backend_init();
@@ -92,6 +111,14 @@ Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeLoad(
     const char *path = env->GetStringUTFChars(jpath, nullptr);
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = n_gpu_layers;
+    LoadProgress lp{env, progress, nullptr, -1};
+    if (progress) {
+        jclass pc = env->GetObjectClass(progress);
+        lp.mid = env->GetMethodID(pc, "onProgress", "(F)V");
+        if (!lp.mid) { env->ExceptionClear(); lp.cb = nullptr; }
+        mp.progress_callback = load_progress;
+        mp.progress_callback_user_data = &lp;
+    }
     llama_model *model = llama_model_load_from_file(path, mp);
     env->ReleaseStringUTFChars(jpath, path);
     if (!model) {

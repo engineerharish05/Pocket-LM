@@ -45,7 +45,7 @@ import com.engineerharish.pocketlm.ui.ModelsViewModel
 import com.engineerharish.pocketlm.ui.components.NeoBadge
 import com.engineerharish.pocketlm.ui.components.NeoButton
 import com.engineerharish.pocketlm.ui.components.NeoCard
-import com.engineerharish.pocketlm.ui.components.NeoProgress
+import com.engineerharish.pocketlm.ui.components.NeoPixelProgressLabeled
 import com.engineerharish.pocketlm.ui.components.NeoSegmented
 import com.engineerharish.pocketlm.ui.components.NeoTextField
 import com.engineerharish.pocketlm.ui.components.NeoTopBar
@@ -176,7 +176,7 @@ private fun DownloadCard(d: DownloadInfo, onCancel: () -> Unit) {
         if (d.failed) {
             Text("Download failed. Check your internet and try again.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
         } else {
-            NeoProgress(d.progress, Modifier.padding(vertical = 8.dp))
+            NeoPixelProgressLabeled("Downloading", d.progress, Modifier.padding(vertical = 8.dp), waiting = d.totalBytes <= 0)
             Text(
                 if (d.totalBytes > 0) "${formatBytes(d.downloadedBytes)} of ${formatBytes(d.totalBytes)}" else "Waiting to start…",
                 style = MaterialTheme.typography.bodyMedium,

@@ -48,6 +48,7 @@ private fun f2(v: Float) = String.format(Locale.US, "%.2f", v)
 @Composable
 fun ModelSettingsScreen(onBack: () -> Unit, vm: ModelConfigViewModel = viewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val characterActive by vm.characterActive.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize()) {
@@ -62,7 +63,7 @@ fun ModelSettingsScreen(onBack: () -> Unit, vm: ModelConfigViewModel = viewModel
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (tab) {
-                0 -> BasicTab(s, vm::update)
+                0 -> BasicTab(s, vm::update, characterActive)
                 1 -> AdvancedTab(s, vm::update, vm::reset)
                 else -> FineTuneTab(s, vm::update, vm::addLora, vm::removeLora)
             }
@@ -71,9 +72,16 @@ fun ModelSettingsScreen(onBack: () -> Unit, vm: ModelConfigViewModel = viewModel
 }
 
 @Composable
-private fun BasicTab(s: ModelSettings, update: ((ModelSettings) -> ModelSettings) -> Unit) {
+private fun BasicTab(s: ModelSettings, update: ((ModelSettings) -> ModelSettings) -> Unit, characterActive: Boolean) {
     SectionLabel("Personality")
     Text("Tell the model how to behave in every chat.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
+    if (characterActive) {
+        Text(
+            "A character is chosen in Tools, so its instructions are used instead of this text. Choose Normal assistant in Characters to use this text again.",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        )
+    }
     NeoTextField(
         value = s.systemPrompt,
         onValueChange = { v -> update { it.copy(systemPrompt = v) } },

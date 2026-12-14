@@ -13,6 +13,9 @@ data class HfFile(val name: String, val sizeBytes: Long)
 
 /** Tiny client for the public Hugging Face model search. */
 object HuggingFace {
+    /** Big models are split into parts ("-00001-of-00003"); one part alone can't be loaded. */
+    private val SHARD = Regex("""-\d{5}-of-\d{5}""")
+
     private suspend fun get(url: String): String = withContext(Dispatchers.IO) {
         SafeHttp.get(url, maxChars = 8_000_000, connectMs = 15_000, readMs = 20_000, requireOk = true)
     }
@@ -32,7 +35,7 @@ object HuggingFace {
         val body = get("https://huggingface.co/api/models/$repo?blobs=true")
         val s = JSONObject(body).optJSONArray("siblings") ?: JSONArray()
         (0 until s.length()).map { s.getJSONObject(it) }
-            .filter { it.getString("rfilename").endsWith(".gguf") && !it.getString("rfilename").contains("mmproj", true) && !it.getString("rfilename").contains("/") }
+            .filter { it.getString("rfilename").endsWith(".gguf") && !it.getString("rfilename").contains("mmproj", true) && !it.getString("rfilename").contains("/") && !SHARD.containsMatchIn(it.getString("rfilename")) }
             .map { HfFile(it.getString("rfilename"), it.optLong("size")) }
             .sortedBy { it.sizeBytes }
     }

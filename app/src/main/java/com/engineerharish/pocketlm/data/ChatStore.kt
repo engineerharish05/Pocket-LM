@@ -17,6 +17,8 @@ data class ChatSummary(val id: String, val title: String, val updated: Long, val
 sealed interface ChatRequest {
     data object New : ChatRequest
     data class Open(val id: String) : ChatRequest
+    /** A chat was deleted from the history; if it is open, start a fresh one. */
+    data class Deleted(val id: String) : ChatRequest
 }
 
 /**
@@ -57,7 +59,10 @@ class ChatStore(context: Context) {
         lock.withLock {
             runCatching {
                 val first = messages.firstOrNull { it.role == "user" }
-                val title = first?.text?.replace(Regex("\\s+"), " ")?.trim()?.take(40)?.ifBlank { null }
+                // A name the user chose is kept; otherwise the title comes from the first message.
+                val old = runCatching { JSONObject(jsonFile(id).readText()) }.getOrNull()
+                val custom = old?.optBoolean("customTitle") == true
+                val title = if (custom) old!!.getString("title") else first?.text?.replace(Regex("\\s+"), " ")?.trim()?.take(40)?.ifBlank { null }
                     ?: if (first?.image != null) "Picture chat" else "New chat"
                 val arr = JSONArray()
                 val keep = HashSet<String>()
@@ -73,12 +78,28 @@ class ChatStore(context: Context) {
                             .put("stats", m.stats ?: "").put("img", hasImg),
                     )
                 }
-                val doc = JSONObject().put("id", id).put("title", title).put("updated", System.currentTimeMillis()).put("messages", arr)
+                val doc = JSONObject().put("id", id).put("title", title).put("updated", System.currentTimeMillis()).put("customTitle", custom).put("messages", arr)
                 val tmp = File(dir, "$id.json.tmp")
                 tmp.writeText(doc.toString())
                 tmp.renameTo(jsonFile(id))
                 // Drop pictures of messages that were edited away.
                 dir.listFiles { f -> f.name.startsWith("$id-") && f.name.endsWith(".jpg") && f.name !in keep }?.forEach { it.delete() }
+            }
+        }
+        Unit
+    }
+
+    /** Gives a chat a name chosen by the user. The "last changed" time stays the same. */
+    suspend fun rename(id: String, title: String) = withContext(Dispatchers.IO) {
+        val clean = title.replace(Regex("\\s+"), " ").trim().take(60)
+        if (!safe(id) || clean.isEmpty()) return@withContext
+        lock.withLock {
+            runCatching {
+                val o = JSONObject(jsonFile(id).readText())
+                o.put("title", clean).put("customTitle", true)
+                val tmp = File(dir, "$id.json.tmp")
+                tmp.writeText(o.toString())
+                tmp.renameTo(jsonFile(id))
             }
         }
         Unit

@@ -121,7 +121,8 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
     LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
         if (messages.isEmpty()) return@LaunchedEffect
         val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-        if (lastVisible >= messages.lastIndex - 1) listState.scrollToItem(messages.lastIndex, 100_000)
+        // lastVisible < 0 means the list was just opened (for example a saved chat): start at the newest message.
+        if (lastVisible < 0 || lastVisible >= messages.lastIndex - 1) listState.scrollToItem(messages.lastIndex, 100_000)
     }
 
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -324,6 +325,14 @@ private fun ChatHeader(
         }
         }
     }
+    if (load is LoadState.Loading) {
+        com.engineerharish.pocketlm.ui.components.NeoPixelProgressLabeled(
+            "Loading model",
+            load.progress,
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            waiting = load.progress <= 0f,
+        )
+    }
     Box(Modifier.fillMaxWidth().height(3.dp).background(Neo.Ink))
     }
 }
@@ -347,7 +356,7 @@ private fun EmptyChat(
         NeoCard(color = Neo.Yellow, modifier = Modifier.fillMaxWidth()) {
             Text("Hi! Ask me anything.", style = MaterialTheme.typography.headlineLarge)
             Text(
-                "The AI runs fully on your phone. Nothing you type leaves it.",
+                "The AI runs fully on your phone, and your chats stay on it.",
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 6.dp),
             )
@@ -415,7 +424,7 @@ private fun AssistantBubble(
         if (parsed.thoughts != null) ThoughtChip(parsed.thoughts, parsed.done)
         NeoCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
             if (parsed.answer.isBlank() && m.streaming) {
-                Text(if (parsed.thoughts != null) "Thinking…" else "…", style = MaterialTheme.typography.bodyLarge, color = Neo.InkSoft)
+                com.engineerharish.pocketlm.ui.components.ThinkingDots()
             } else {
                 RichText(parsed.answer)
             }
@@ -444,7 +453,8 @@ private fun ThoughtChip(thoughts: String, done: Boolean) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(if (done) "Thought it through" else "Thinking…", style = MaterialTheme.typography.labelLarge)
+            Text(if (done) "Thought it through" else "Thinking", style = MaterialTheme.typography.labelLarge)
+            if (!done) com.engineerharish.pocketlm.ui.components.ThinkingDots()
             Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
         }
         if (open) {

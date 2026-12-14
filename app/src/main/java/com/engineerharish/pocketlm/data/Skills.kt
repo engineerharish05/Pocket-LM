@@ -25,12 +25,15 @@ object Skills {
     fun dateTimeLine(): String =
         "Current date and time: " + SimpleDateFormat("EEEE, d MMMM yyyy, h:mm a", Locale.ENGLISH).format(Date())
 
-    private val exprRegex = Regex("""(?<![\w.])\d[\d\s+\-*/().^%]*[+\-*/^%][\d\s+\-*/().^%]*\d(?![\w.])""")
+    private val exprRegex = Regex("""(?<![\w.])[\d(][\d\s+\-*/().^%]*[+\-*/^%][\d\s+\-*/().^%]*[\d)](?![\w.])""")
+    // Dates (2024-12-13), phone numbers (98-765-4321) and ranges (pages 2-3) are not sums.
+    private val notASum = Regex("""\d+(?:-\d+)+|\d{1,2}/\d{1,2}/\d{2,4}""")
 
     /** Finds a sum in [text] and works it out. Returns "expr = result" or null. */
     fun calculate(text: String): String? {
         val m = exprRegex.find(text) ?: return null
         val expr = m.value.trim()
+        if (notASum.matches(expr)) return null
         val v = runCatching { Parser(expr.replace("^", "**").replace(" ", "")).parse() }.getOrNull() ?: return null
         if (v.isNaN() || v.isInfinite()) return null
         val shown = if (v == Math.floor(v) && Math.abs(v) < 1e15) v.toLong().toString() else String.format(Locale.US, "%.6g", v)

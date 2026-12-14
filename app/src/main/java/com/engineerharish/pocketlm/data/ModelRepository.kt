@@ -113,6 +113,7 @@ class ModelRepository(private val context: Context) {
         runCatching {
             val name = displayName(uri) ?: "imported-${System.currentTimeMillis()}.gguf"
             require(name.endsWith(".gguf", ignoreCase = true)) { "Please pick a .gguf file." }
+            require(!name.startsWith(MMPROJ_PREFIX, ignoreCase = true)) { "That is an image file (mmproj). Open its model, then use Add image file." }
             val target = File(dir, name)
             val tmp = File(dir, "$name.importing")
             val input = context.contentResolver.openInputStream(uri)

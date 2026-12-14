@@ -1,0 +1,183 @@
+package com.engineerharish.pocketlm.ui.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.engineerharish.pocketlm.ui.theme.Neo
+import kotlinx.coroutines.delay
+
+/**
+ * A progress bar made of square "pixels". The pixel that is filling in blinks when
+ * nothing has moved for a moment (slow connection or still waiting), or when [waiting] is set.
+ */
+@Composable
+fun NeoPixelProgress(fraction: Float, modifier: Modifier = Modifier, waiting: Boolean = false, stallMs: Long = 2500) {
+    val f = fraction.coerceIn(0f, 1f)
+    var stalled by remember { mutableStateOf(false) }
+    LaunchedEffect(f) {
+        stalled = false
+        delay(stallMs)
+        stalled = true
+    }
+    val blink = (waiting || stalled) && f < 1f
+    val t = rememberInfiniteTransition(label = "pixel")
+    val alpha by t.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.1f,
+        animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
+        label = "pixelAlpha",
+    )
+    val count = 20
+    val filled = (f * count).toInt().coerceAtMost(count)
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Neo.Line)
+            .border(2.dp, Neo.Ink, shape)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        repeat(count) { i ->
+            val on = i < filled
+            val active = blink && i == filled
+            val px = RoundedCornerShape(2.dp)
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(16.dp)
+                    .then(
+                        when {
+                            on -> Modifier.background(Neo.Yellow, px).border(1.dp, Neo.Ink, px)
+                            active -> Modifier.graphicsLayer { this.alpha = alpha }.background(Neo.Yellow, px).border(1.dp, Neo.Ink, px)
+                            else -> Modifier
+                        },
+                    ),
+            )
+        }
+    }
+}
+
+/** A percentage number with its pixel bar. */
+@Composable
+fun NeoPixelProgressLabeled(label: String, fraction: Float, modifier: Modifier = Modifier, waiting: Boolean = false) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = androidx.compose.material3.MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${(fraction.coerceIn(0f, 1f) * 100).toInt()}%", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+        }
+        NeoPixelProgress(fraction, waiting = waiting)
+    }
+}
+
+/** Three dots that wave up and down one after another. */
+@Composable
+fun ThinkingDots(modifier: Modifier = Modifier) {
+    val t = rememberInfiniteTransition(label = "dots")
+    Row(
+        modifier.padding(vertical = 8.dp).semantics { contentDescription = "Thinking" },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(3) { i ->
+            val y by t.animateFloat(
+                initialValue = 0f,
+                targetValue = -1f,
+                animationSpec = infiniteRepeatable(
+                    tween(380, easing = FastOutSlowInEasing),
+                    RepeatMode.Reverse,
+                    initialStartOffset = StartOffset(i * 130),
+                ),
+                label = "dot$i",
+            )
+            Box(
+                Modifier
+                    .size(10.dp)
+                    .graphicsLayer { translationY = y * 6.dp.toPx() }
+                    .background(Neo.Yellow, CircleShape)
+                    .border(2.dp, Neo.Ink, CircleShape),
+            )
+        }
+    }
+}
+
+/** Shown when a saved chat is long-pressed: rename or delete. */
+@Composable
+fun ChatMenuDialog(title: String, onRename: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Neo.Card,
+        title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                NeoButton("Rename", onClick = onRename, modifier = Modifier.fillMaxWidth(), icon = Icons.Outlined.Edit)
+                NeoButton("Delete", onClick = onDelete, modifier = Modifier.fillMaxWidth(), color = Neo.Red, icon = Icons.Outlined.Delete)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
+}
+
+@Composable
+fun RenameChatDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember(current) { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Neo.Card,
+        title = { Text("Rename chat") },
+        text = { OutlinedTextField(value = text, onValueChange = { text = it.take(60) }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+        confirmButton = { TextButton(onClick = { onSave(text) }, enabled = text.isNotBlank()) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+fun DeleteChatDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Neo.Card,
+        title = { Text("Delete this chat?") },
+        text = { Text("It is removed from this phone and can't be brought back.") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}

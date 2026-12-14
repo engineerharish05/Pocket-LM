@@ -34,6 +34,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.combinedClickable
+import com.engineerharish.pocketlm.ui.components.ChatMenuDialog
+import com.engineerharish.pocketlm.ui.components.DeleteChatDialog
+import com.engineerharish.pocketlm.ui.components.RenameChatDialog
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -157,7 +162,7 @@ fun AppRoot() {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun MainShell(onShowWelcome: () -> Unit) {
     val nav = rememberNavController()
@@ -189,6 +194,14 @@ private fun MainShell(onShowWelcome: () -> Unit) {
     val container = (context.applicationContext as PocketLmApp).container
     val historyVm: HistoryViewModel = viewModel()
     val recents by historyVm.chats.collectAsStateWithLifecycle()
+    var menuChat by remember { mutableStateOf<ChatSummary?>(null) }
+    var renameChat by remember { mutableStateOf<ChatSummary?>(null) }
+    var deleteChat by remember { mutableStateOf<ChatSummary?>(null) }
+    menuChat?.let { ch ->
+        ChatMenuDialog(ch.title, onRename = { renameChat = ch; menuChat = null }, onDelete = { deleteChat = ch; menuChat = null }, onDismiss = { menuChat = null })
+    }
+    renameChat?.let { ch -> RenameChatDialog(ch.title, onSave = { historyVm.rename(ch.id, it); renameChat = null }, onDismiss = { renameChat = null }) }
+    deleteChat?.let { ch -> DeleteChatDialog(onConfirm = { historyVm.delete(ch.id); deleteChat = null }, onDismiss = { deleteChat = null }) }
     val goChat: () -> Unit = {
         if (route != Routes.CHAT && !nav.popBackStack(Routes.CHAT, inclusive = false)) nav.openTab(Routes.CHAT)
     }
@@ -215,6 +228,7 @@ private fun MainShell(onShowWelcome: () -> Unit) {
                     container.chatRequest.value = ChatRequest.Open(id)
                     goChat()
                 },
+                onChatMenu = { menuChat = it },
                 onSelect = { dest ->
                     drawerScope.launch { drawerState.close() }
                     when {
@@ -293,12 +307,14 @@ private fun MainShell(onShowWelcome: () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun DrawerContent(
     current: String,
     recents: List<ChatSummary>,
     onNewChat: () -> Unit,
     onOpenChat: (String) -> Unit,
+    onChatMenu: (ChatSummary) -> Unit,
     onSelect: (String) -> Unit,
 ) {
     ModalDrawerSheet(
@@ -325,6 +341,7 @@ private fun DrawerContent(
                 Text("Your chats will show up here.", fontSize = 14.sp, color = Neo.InkSoft, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
             }
             recents.take(6).forEach { ch ->
+                val box = RoundedCornerShape(16.dp)
                 Text(
                     ch.title,
                     fontSize = 16.sp,
@@ -332,9 +349,12 @@ private fun DrawerContent(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
+                        .padding(vertical = 4.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onOpenChat(ch.id) }
+                        .clip(box)
+                        .background(Neo.Card)
+                        .border(2.dp, Neo.Ink, box)
+                        .combinedClickable(onClick = { onOpenChat(ch.id) }, onLongClick = { onChatMenu(ch) })
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 )
             }

@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.3.0
+- Chat history: long-press a chat (side menu or history page) to rename or delete it. Chats now sit in curved boxes.
+- Pixel progress bar with a percentage for model downloads and model loading. The filling pixel blinks when things are slow or waiting.
+- Animated thinking dots while the model is working.
+- Audit fixes: model no longer reloads on every message when its image file fails to load; second message can't be sent while a model loads; phone actions only trigger on real commands; calculator handles brackets and ignores dates, phone numbers and ranges; split Hugging Face model parts are hidden; image (mmproj) files can't be imported as models; Lab and Benchmark can't double-run; duplicate skill links are refused; saved chats open at the newest message; a note explains when a character overrides the model's Personality text; deleting the open chat starts a fresh one.
+- Unit tests for phone actions and the calculator, run in CI.
+
+## 0.2.0
+- Side menu replaces the bottom tabs. Chat history. Welcome tour, Help page, splash screen, Terms, Share and Star.
+- Security hardening (https only, no cleartext, no backups, cleaned file names). See SECURITY.md.
+
+## 0.1.0
+- First version: chat, image chat, models, Hugging Face search, characters, tools, benchmark, skills, phone actions.

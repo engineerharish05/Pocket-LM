@@ -3,6 +3,7 @@ package com.engineerharish.pocketlm.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -82,16 +83,20 @@ fun Modifier.neo(
         .border(Neo.Border, Neo.Ink, shape)
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun NeoCard(
     modifier: Modifier = Modifier,
     color: Color = Neo.Card,
     onClick: (() -> Unit)? = null,
     contentPadding: Dp = 14.dp,
+    onLongClick: (() -> Unit)? = null,
+    radius: Dp = Neo.Radius,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    var m = modifier.neo(color)
-    if (onClick != null) m = m.clickable(onClick = onClick)
+    var m = modifier.neo(color, radius = radius)
+    if (onLongClick != null) m = m.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
+    else if (onClick != null) m = m.clickable(onClick = onClick)
     Column(m.padding(contentPadding), content = content)
 }
 

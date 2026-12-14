@@ -11,8 +11,8 @@ import kotlinx.coroutines.sync.withLock
 
 sealed interface LoadState {
     data object Idle : LoadState
-    data class Loading(val name: String) : LoadState
-    data class Ready(val model: LocalModel, val contextLength: Int, val threads: Int, val vision: Boolean = false, val loraKey: String = "") : LoadState
+    data class Loading(val name: String, val progress: Float = 0f) : LoadState
+    data class Ready(val model: LocalModel, val contextLength: Int, val threads: Int, val vision: Boolean = false, val loraKey: String = "", val mmprojPath: String? = null) : LoadState
     data class Failed(val name: String, val message: String) : LoadState
 }
 
@@ -33,11 +33,11 @@ class ModelSession(
         val loras = ms.loras.filter { it.enabled }.map { File(File(model.file.parentFile, "lora/" + model.fileName), it.name) to it.strength }.filter { it.first.isFile }
         val loraKey = loras.joinToString { it.first.name + it.second }
         if (current is LoadState.Ready && current.model.file == model.file && current.contextLength == ms.contextLength &&
-            current.threads == ms.threads && current.loraKey == loraKey && (current.vision || !model.canSeeImages)) return@withLock true
+            current.threads == ms.threads && current.loraKey == loraKey && current.mmprojPath == model.mmproj?.absolutePath) return@withLock true
         _state.value = LoadState.Loading(model.displayName)
-        val ok = engine.load(model.file.absolutePath, ms.contextLength, ms.threads, model.mmproj?.absolutePath, loras.map { it.first.absolutePath to it.second })
+        val ok = engine.load(model.file.absolutePath, ms.contextLength, ms.threads, model.mmproj?.absolutePath, loras.map { it.first.absolutePath to it.second }) { p -> _state.value = LoadState.Loading(model.displayName, p) }
         _state.value = if (ok) {
-            LoadState.Ready(model, ms.contextLength, ms.threads, engine.hasVision, loraKey)
+            LoadState.Ready(model, ms.contextLength, ms.threads, engine.hasVision, loraKey, model.mmproj?.absolutePath)
         } else {
             LoadState.Failed(
                 model.displayName,
