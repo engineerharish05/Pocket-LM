@@ -23,6 +23,8 @@ object LlamaBridge {
         fun onProgress(fraction: Float)
     }
 
+    external fun nativeCancelLoad()
+
     external fun nativeLoad(path: String, nCtx: Int, nThreads: Int, nGpuLayers: Int, progress: ProgressCallback?): Long
     external fun nativeLoadVision(handle: Long, mmprojPath: String, nThreads: Int): Boolean
     external fun nativeAddLora(handle: Long, path: String, scale: Float): Boolean

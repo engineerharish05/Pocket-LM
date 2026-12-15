@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -98,13 +99,14 @@ fun NeoPixelProgress(fraction: Float, modifier: Modifier = Modifier, waiting: Bo
 
 /** A percentage number with its pixel bar. */
 @Composable
-fun NeoPixelProgressLabeled(label: String, fraction: Float, modifier: Modifier = Modifier, waiting: Boolean = false) {
+fun NeoPixelProgressLabeled(label: String, fraction: Float, modifier: Modifier = Modifier, waiting: Boolean = false, onCancel: (() -> Unit)? = null) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = androidx.compose.material3.MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${(fraction.coerceIn(0f, 1f) * 100).toInt()}%", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
         }
         NeoPixelProgress(fraction, waiting = waiting)
+        if (onCancel != null) NeoButton("Cancel", onClick = onCancel, color = Neo.Red, small = true)
     }
 }
 
@@ -141,7 +143,7 @@ fun ThinkingDots(modifier: Modifier = Modifier) {
 
 /** Shown when a saved chat is long-pressed: rename or delete. */
 @Composable
-fun ChatMenuDialog(title: String, onRename: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+fun ChatMenuDialog(title: String, onRename: () -> Unit, onExport: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Neo.Card,
@@ -149,6 +151,7 @@ fun ChatMenuDialog(title: String, onRename: () -> Unit, onDelete: () -> Unit, on
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 NeoButton("Rename", onClick = onRename, modifier = Modifier.fillMaxWidth(), icon = Icons.Outlined.Edit)
+                NeoButton("Export as text", onClick = onExport, modifier = Modifier.fillMaxWidth(), color = Neo.Card, icon = Icons.Outlined.Share)
                 NeoButton("Delete", onClick = onDelete, modifier = Modifier.fillMaxWidth(), color = Neo.Red, icon = Icons.Outlined.Delete)
             }
         },
@@ -180,4 +183,12 @@ fun DeleteChatDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         confirmButton = { TextButton(onClick = onConfirm) { Text("Delete") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** Opens Android's share sheet with a chat as plain text, so the person picks where it goes. */
+fun shareChatText(context: android.content.Context, title: String, text: String) {
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+        .putExtra(android.content.Intent.EXTRA_SUBJECT, title)
+        .putExtra(android.content.Intent.EXTRA_TEXT, text)
+    runCatching { context.startActivity(android.content.Intent.createChooser(send, "Export chat").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

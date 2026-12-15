@@ -30,6 +30,7 @@ import com.engineerharish.pocketlm.ui.HistoryViewModel
 import com.engineerharish.pocketlm.ui.components.ChatMenuDialog
 import com.engineerharish.pocketlm.ui.components.DeleteChatDialog
 import com.engineerharish.pocketlm.ui.components.RenameChatDialog
+import com.engineerharish.pocketlm.ui.components.shareChatText
 import com.engineerharish.pocketlm.ui.components.NeoButton
 import com.engineerharish.pocketlm.ui.components.NeoCard
 import com.engineerharish.pocketlm.ui.components.NeoIconButton
@@ -45,6 +46,7 @@ private fun whenText(ts: Long): String = SimpleDateFormat("d MMM, h:mm a", Local
 fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit, onOpen: () -> Unit) {
     val chats by vm.chats.collectAsStateWithLifecycle()
     val saving by vm.saving.collectAsStateWithLifecycle()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     var menuFor by remember { mutableStateOf<ChatSummary?>(null) }
     var renameFor by remember { mutableStateOf<ChatSummary?>(null) }
     var deleteId by remember { mutableStateOf<String?>(null) }
@@ -105,7 +107,7 @@ fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit, onOpen: () -> Unit) 
     }
 
     menuFor?.let { ch ->
-        ChatMenuDialog(ch.title, onRename = { renameFor = ch; menuFor = null }, onDelete = { deleteId = ch.id; menuFor = null }, onDismiss = { menuFor = null })
+        ChatMenuDialog(ch.title, onRename = { renameFor = ch; menuFor = null }, onExport = { vm.export(ch.id, ch.title) { t -> shareChatText(ctx, ch.title, t) }; menuFor = null }, onDelete = { deleteId = ch.id; menuFor = null }, onDismiss = { menuFor = null })
     }
     renameFor?.let { ch ->
         RenameChatDialog(ch.title, onSave = { vm.rename(ch.id, it); renameFor = null }, onDismiss = { renameFor = null })

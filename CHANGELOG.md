@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.3.0
+- Cancel button while a model is loading. Downloads from Hugging Face are checked against the published SHA-256 and deleted if damaged. Importing checks free space first. Reset settings keeps your characters, added skills and scores. Update check and opt-in crash report in About. Long-press a chat to export it as text.
 - Editing a message keeps the chat on screen (no jump to the home screen); a yellow bar shows you are editing, with Cancel. Help and About now highlight in the side menu. Benchmark leaderboard shows long model names.
 - Cancel button next to a downloading model (Models and search results). A new greeting on the home screen each time the app is opened. Logo back in a curved box on the chat header. Model settings examples are general, not VLSI.
 - Signed with a private release key for official releases; added logo, code of conduct and third-party notices.

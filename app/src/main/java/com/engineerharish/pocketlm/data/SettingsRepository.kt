@@ -118,11 +118,20 @@ class SettingsRepository(private val context: Context) {
     val onboarded: Flow<Boolean?> = context.dataStore.data.map { it[Keys.ONBOARDED] ?: false }
 
     suspend fun clearAll() {
-        // Keep "welcome tour seen" so Reset doesn't send the person back to the tour.
+        // Switches and per-model settings go back to defaults. The person's own things are kept:
+        // welcome-seen, characters, added web skills and saved benchmark scores.
         context.dataStore.edit {
             val seen = it[Keys.ONBOARDED]
+            val chars = it[Keys.CHARACTERS]
+            val active = it[Keys.ACTIVE_CHARACTER]
+            val custom = it[Keys.CUSTOM_SKILLS]
+            val bench = it[Keys.BENCH]
             it.clear()
             if (seen != null) it[Keys.ONBOARDED] = seen
+            if (chars != null) it[Keys.CHARACTERS] = chars
+            if (active != null) it[Keys.ACTIVE_CHARACTER] = active
+            if (custom != null) it[Keys.CUSTOM_SKILLS] = custom
+            if (bench != null) it[Keys.BENCH] = bench
         }
     }
 

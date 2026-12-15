@@ -134,7 +134,7 @@ fun SettingsScreen(onOpenModels: () -> Unit, onOpenAbout: () -> Unit, vm: Settin
                 var confirmReset by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 Text("Reset app settings", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Puts settings, characters, saved scores and web skills back to how they were on day one. Your downloaded models are kept.",
+                    "Puts the switches and each model's settings back to how they were on day one. Your downloaded models, characters, saved scores and added web skills are kept.",
                     style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft, modifier = Modifier.padding(vertical = 6.dp),
                 )
                 NeoButton("Reset settings", onClick = { confirmReset = true }, color = Neo.Card, small = true)

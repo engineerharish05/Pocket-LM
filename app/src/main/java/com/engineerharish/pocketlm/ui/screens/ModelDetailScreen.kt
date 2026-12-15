@@ -154,7 +154,7 @@ fun ModelDetailScreen(
             }
 
             (load as? LoadState.Loading)?.let { l ->
-                com.engineerharish.pocketlm.ui.components.NeoPixelProgressLabeled("Loading model", l.progress, Modifier.padding(top = 8.dp), waiting = l.progress <= 0f)
+                com.engineerharish.pocketlm.ui.components.NeoPixelProgressLabeled("Loading model", l.progress, Modifier.padding(top = 8.dp), waiting = l.progress <= 0f, onCancel = vm::cancelLoad)
             }
             NeoButton(
                 if (load is LoadState.Loading) "Loading…" else "Start chatting",

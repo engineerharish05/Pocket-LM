@@ -39,6 +39,7 @@ import androidx.compose.foundation.combinedClickable
 import com.engineerharish.pocketlm.ui.components.ChatMenuDialog
 import com.engineerharish.pocketlm.ui.components.DeleteChatDialog
 import com.engineerharish.pocketlm.ui.components.RenameChatDialog
+import com.engineerharish.pocketlm.ui.components.shareChatText
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -198,7 +199,7 @@ private fun MainShell(onShowWelcome: () -> Unit) {
     var renameChat by remember { mutableStateOf<ChatSummary?>(null) }
     var deleteChat by remember { mutableStateOf<ChatSummary?>(null) }
     menuChat?.let { ch ->
-        ChatMenuDialog(ch.title, onRename = { renameChat = ch; menuChat = null }, onDelete = { deleteChat = ch; menuChat = null }, onDismiss = { menuChat = null })
+        ChatMenuDialog(ch.title, onRename = { renameChat = ch; menuChat = null }, onExport = { historyVm.export(ch.id, ch.title) { t -> shareChatText(context, ch.title, t) }; menuChat = null }, onDelete = { deleteChat = ch; menuChat = null }, onDismiss = { menuChat = null })
     }
     renameChat?.let { ch -> RenameChatDialog(ch.title, onSave = { historyVm.rename(ch.id, it); renameChat = null }, onDismiss = { renameChat = null }) }
     deleteChat?.let { ch -> DeleteChatDialog(onConfirm = { historyVm.delete(ch.id); deleteChat = null }, onDismiss = { deleteChat = null }) }

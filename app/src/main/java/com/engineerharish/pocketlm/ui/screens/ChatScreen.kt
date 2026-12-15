@@ -156,6 +156,7 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
             onOpenMenu = vm::refreshModels,
             onManage = onOpenModels,
             onNew = vm::newChat,
+            onCancelLoad = vm::cancelLoad,
             hasMessages = messages.isNotEmpty(),
         )
 
@@ -251,6 +252,7 @@ private fun ChatHeader(
     onOpenMenu: () -> Unit,
     onManage: () -> Unit,
     onNew: () -> Unit,
+    onCancelLoad: () -> Unit,
     hasMessages: Boolean,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -362,6 +364,7 @@ private fun ChatHeader(
             load.progress,
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             waiting = load.progress <= 0f,
+            onCancel = onCancelLoad,
         )
     }
     Box(Modifier.fillMaxWidth().height(3.dp).background(Neo.Ink))

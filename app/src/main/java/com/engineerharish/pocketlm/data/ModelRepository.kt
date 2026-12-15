@@ -28,6 +28,11 @@ class ModelRepository(private val context: Context) {
     private val _downloads = MutableStateFlow<List<DownloadInfo>>(emptyList())
     val downloads: StateFlow<List<DownloadInfo>> = _downloads.asStateFlow()
 
+    /** Things the person should hear about (for example a download that failed its checksum). */
+    val problems = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+
+    private val verifying = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     /** Rescans the models folder and download progress. Safe to call often. */
     suspend fun refresh() = withContext(Dispatchers.IO) {
         pollDownloads()
@@ -75,6 +80,63 @@ class ModelRepository(private val context: Context) {
         }
     }
 
+    /**
+     * Checks a finished download and moves it into place. It must start with "GGUF", and when it came from
+     * Hugging Face its SHA-256 must match the checksum Hugging Face publishes. A bad file is deleted.
+     */
+    private fun finishDownload(part: File, target: File, title: String, url: String?) {
+        val isGguf = runCatching {
+            part.inputStream().use { i -> ByteArray(4).also { b -> i.read(b) }.toString(Charsets.US_ASCII) == "GGUF" }
+        }.getOrDefault(false)
+        if (!isGguf) {
+            part.delete()
+            problems.tryEmit("$title wasn't a valid model file, so it was deleted. Please try the download again.")
+            return
+        }
+        val expected = url?.let { expectedSha256(it) }
+        if (expected != null) {
+            val actual = runCatching { sha256Of(part) }.getOrNull()
+            if (actual != null && actual != expected) {
+                part.delete()
+                problems.tryEmit("$title didn't match Hugging Face's checksum (the download was damaged), so it was deleted. Please download it again.")
+                return
+            }
+        }
+        if (target.exists()) target.delete()
+        part.renameTo(target)
+    }
+
+    /** Hugging Face puts the file's SHA-256 in the X-Linked-Etag header of its first reply. Null when unavailable. */
+    private fun expectedSha256(url: String): String? = runCatching {
+        val u = java.net.URL(url)
+        if (u.protocol != "https" || u.host != "huggingface.co") return@runCatching null
+        val c = u.openConnection() as java.net.HttpURLConnection
+        try {
+            c.instanceFollowRedirects = false
+            c.requestMethod = "HEAD"
+            c.connectTimeout = 8_000
+            c.readTimeout = 8_000
+            c.setRequestProperty("User-Agent", "PocketLM-Android")
+            val tag = c.getHeaderField("X-Linked-Etag") ?: c.getHeaderField("x-linked-etag")
+            tag?.trim()?.removePrefix("W/")?.trim('"')?.lowercase()?.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
+        } finally {
+            c.disconnect()
+        }
+    }.getOrNull()
+
+    private fun sha256Of(file: File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { inp ->
+            val buf = ByteArray(1 shl 20)
+            while (true) {
+                val n = inp.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
     fun cancelDownload(id: Long) {
         downloadManager.remove(id)
     }
@@ -87,6 +149,7 @@ class ModelRepository(private val context: Context) {
             val statusCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
             val doneCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
             val totalCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+            val uriCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_URI)
             while (c.moveToNext()) {
                 val id = c.getLong(idCol)
                 val title = c.getString(titleCol) ?: continue
@@ -95,12 +158,21 @@ class ModelRepository(private val context: Context) {
                     DownloadManager.STATUS_SUCCESSFUL -> {
                         // Move the finished file into place, then forget the download entry.
                         val part = File(dir, title + PART_SUFFIX)
-                        if (part.exists()) {
-                            // A real model starts with "GGUF". Anything else (for example an error page) is thrown away.
-                            val ok = runCatching { part.inputStream().use { i -> ByteArray(4).also { b -> i.read(b) }.toString(Charsets.US_ASCII) == "GGUF" } }.getOrDefault(false)
-                            if (ok) part.renameTo(File(dir, title)) else part.delete()
+                        if (!part.exists()) {
+                            downloadManager.remove(id)
+                        } else if (verifying.add(title)) {
+                            active += DownloadInfo(id, title, c.getLong(totalCol), c.getLong(totalCol), failed = false, checking = true)
+                            try {
+                                finishDownload(part, File(dir, title), title, c.getString(uriCol))
+                            } finally {
+                                verifying.remove(title)
+                                downloadManager.remove(id)
+                            }
+                            active.removeAll { it.id == id }
+                        } else {
+                            // Another refresh is already checking this file.
+                            active += DownloadInfo(id, title, c.getLong(totalCol), c.getLong(totalCol), failed = false, checking = true)
                         }
-                        downloadManager.remove(id)
                     }
                     DownloadManager.STATUS_FAILED ->
                         active += DownloadInfo(id, title, c.getLong(doneCol), c.getLong(totalCol), failed = true)
@@ -120,6 +192,13 @@ class ModelRepository(private val context: Context) {
             require(!name.startsWith(MMPROJ_PREFIX, ignoreCase = true)) { "That is an image file (mmproj). Open its model, then use Add image file." }
             val target = File(dir, name)
             val tmp = File(dir, "$name.importing")
+            val size = sizeOf(uri)
+            if (size > 0) {
+                val free = dir.usableSpace
+                require(free > size + (50L shl 20)) {
+                    "Not enough free space. This file needs about ${formatBytes(size)} and only ${formatBytes(free)} is free."
+                }
+            }
             val input = context.contentResolver.openInputStream(uri)
                 ?: error("Couldn't open that file.")
             input.use { inp ->
@@ -140,6 +219,12 @@ class ModelRepository(private val context: Context) {
             dir.listFiles { f -> f.name.endsWith(".importing") }?.forEach { it.delete() }
         }
     }
+
+    private fun sizeOf(uri: Uri): Long = runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L
+        } ?: -1L
+    }.getOrDefault(-1L)
 
     fun loraDir(model: LocalModel): File = File(dir, "lora/" + model.fileName).apply { mkdirs() }
 

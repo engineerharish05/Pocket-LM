@@ -14,6 +14,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import com.engineerharish.pocketlm.PocketLmApp
+import com.engineerharish.pocketlm.data.CrashLog
+import com.engineerharish.pocketlm.data.UpdateCheck
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -61,6 +71,58 @@ fun AboutScreen(onBack: () -> Unit, onHelp: () -> Unit, onShowWelcome: () -> Uni
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NeoButton("Open help", onClick = onHelp, small = true)
                     NeoButton("Welcome tour", onClick = onShowWelcome, color = Neo.Card, small = true)
+                }
+            }
+
+            NeoCard(Modifier.fillMaxWidth()) {
+                Text("Updates", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Checks GitHub for a newer version, only when you tap the button. Nothing runs in the background.",
+                    style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft, modifier = Modifier.padding(vertical = 6.dp),
+                )
+                var updateText by remember { mutableStateOf<String?>(null) }
+                var updateUrl by remember { mutableStateOf<String?>(null) }
+                var checking by remember { mutableStateOf(false) }
+                val scope = rememberCoroutineScope()
+                updateText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NeoButton(if (checking) "Checking…" else "Check for updates", onClick = {
+                        scope.launch {
+                            checking = true
+                            updateUrl = null
+                            val offline = (ctx.applicationContext as PocketLmApp).container.settings.app.first().offlineOnly
+                            if (offline) {
+                                updateText = "Offline only is on. Turn it off in Settings to check."
+                            } else {
+                                when (val r = UpdateCheck.check(BuildConfig.VERSION_NAME)) {
+                                    is UpdateCheck.Outcome.Newer -> { updateText = "Version ${r.version.removePrefix("v")} is available."; updateUrl = r.url }
+                                    UpdateCheck.Outcome.UpToDate -> updateText = "You have the latest version."
+                                    UpdateCheck.Outcome.NoRelease -> updateText = "No release has been published yet."
+                                    UpdateCheck.Outcome.Failed -> updateText = "Couldn't check. Check your internet and try again."
+                                }
+                            }
+                            checking = false
+                        }
+                    }, enabled = !checking, small = true)
+                    updateUrl?.let { u -> NeoButton("Open download page", onClick = { open(u) }, color = Neo.Card, small = true) }
+                }
+            }
+
+            var crash by remember { mutableStateOf(CrashLog.read(ctx.filesDir)) }
+            crash?.let { trace ->
+                NeoCard(Modifier.fillMaxWidth(), color = Neo.Yellow) {
+                    Text("The app closed unexpectedly last time", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "The error is saved only on this phone. If you tap Report it, a GitHub issue opens with the error filled in. Nothing is sent until you press Submit there, and you can edit it first.",
+                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 6.dp),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NeoButton("Report it", onClick = {
+                            val body = "**What were you doing when it closed?**\n\n\n**Error**\n```\n${trace.take(1500)}\n```\n\n---\nApp: Pocket LM ${BuildConfig.VERSION_NAME}\nAndroid: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\nPhone: ${Build.MANUFACTURER} ${Build.MODEL}"
+                            open("$REPO/issues/new?title=" + Uri.encode("Crash: ") + "&body=" + Uri.encode(body))
+                        }, small = true)
+                        NeoButton("Dismiss", onClick = { CrashLog.clear(ctx.filesDir); crash = null }, color = Neo.Card, small = true)
+                    }
                 }
             }
 

@@ -57,6 +57,9 @@ class LlamaEngine {
         true
     }
 
+    /** Asks a model that is still loading to stop. Safe to call from any thread. */
+    fun cancelLoad() = LlamaBridge.nativeCancelLoad()
+
     suspend fun unload() = withContext(dispatcher) { freeInternal() }
 
     private fun freeInternal() {

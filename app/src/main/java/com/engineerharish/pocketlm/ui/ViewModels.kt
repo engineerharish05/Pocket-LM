@@ -153,13 +153,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Load a different model from the chat header. The chat stays. */
+    fun cancelLoad() = c.session.cancelLoad()
+
     fun switchModel(model: LocalModel) {
         if (_generating.value) {
             _notices.tryEmit("Wait for the reply to finish, or tap stop.")
             return
         }
         viewModelScope.launch {
-            if (!c.session.load(model)) _notices.tryEmit("Couldn't load ${model.displayName}.")
+            if (!c.session.load(model) && !c.session.lastWasCancelled) _notices.tryEmit("Couldn't load ${model.displayName}.")
         }
     }
 
@@ -315,7 +317,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             return null
         }
         if (!c.session.load(pick)) {
-            _notices.tryEmit("Couldn't load ${pick.displayName}.")
+            if (!c.session.lastWasCancelled) _notices.tryEmit("Couldn't load ${pick.displayName}.")
             return null
         }
         return c.session.state.value as? LoadState.Ready
@@ -371,6 +373,7 @@ class ModelsViewModel(app: Application) : AndroidViewModel(app) {
     val notices: SharedFlow<String> = _notices
 
     init {
+        viewModelScope.launch { c.models.problems.collect { _notices.tryEmit(it) } }
         viewModelScope.launch {
             while (isActive) {
                 c.models.refresh()
@@ -473,6 +476,7 @@ class ModelConfigViewModel(app: Application, handle: SavedStateHandle) : Android
     val model: LocalModel? = c.models.find(fileName)
     val loadState = c.session.state
     val ramBytes: Long = deviceRamBytes(app)
+    fun cancelLoad() = c.session.cancelLoad()
     /** True while a character is chosen: its instructions replace this model's Personality text. */
     val characterActive: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(c.settings.characters, c.settings.activeCharacterId) { list, id ->
         id != null && list.any { it.id == id }
@@ -504,7 +508,7 @@ class ModelConfigViewModel(app: Application, handle: SavedStateHandle) : Android
         val m = model ?: return
         viewModelScope.launch {
             if (c.session.load(m)) onReady()
-            else _notices.tryEmit("Couldn't load this model. Try the Short memory length or a smaller model.")
+            else if (!c.session.lastWasCancelled) _notices.tryEmit("Couldn't load this model. Try the Short memory length or a smaller model.")
         }
     }
 
@@ -576,7 +580,7 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
         val pick = listOfNotNull(s.defaultModel, s.lastModel).firstNotNullOfOrNull { c.models.find(it) }
             ?: c.models.models.value.firstOrNull()
         if (pick == null) { notice.tryEmit("Download a model first (Models tab)."); return null }
-        if (!c.session.load(pick)) { notice.tryEmit("Couldn't load ${pick.displayName}."); return null }
+        if (!c.session.load(pick)) { if (!c.session.lastWasCancelled) notice.tryEmit("Couldn't load ${pick.displayName}."); return null }
         return c.session.state.value as? LoadState.Ready
     }
 
@@ -702,6 +706,23 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
     fun rename(id: String, title: String) { viewModelScope.launch { c.chats.rename(id, title); refresh() } }
     fun deleteAll() { viewModelScope.launch { c.chats.deleteAll(); c.chatRequest.value = ChatRequest.New; refresh() } }
     fun open(id: String) { c.chatRequest.value = ChatRequest.Open(id) }
+
+    /** Builds a plain-text copy of a chat (pictures are not included) and hands it to [onText]. */
+    fun export(id: String, title: String, onText: (String) -> Unit) {
+        viewModelScope.launch {
+            val msgs = c.chats.load(id) ?: return@launch
+            val text = buildString {
+                append(title).append("\n")
+                append("Exported from Pocket LM\n\n")
+                for (m in msgs) {
+                    if (m.role == "user") append("You: ").append(m.text)
+                    else append("AI: ").append(splitThinking(m.text).answer)
+                    append("\n\n")
+                }
+            }.trim()
+            onText(text)
+        }
+    }
 }
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {

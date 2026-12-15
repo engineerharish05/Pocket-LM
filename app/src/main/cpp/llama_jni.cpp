@@ -6,6 +6,7 @@
 #include <android/log.h>
 
 #include <algorithm>
+#include <atomic>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -81,6 +82,9 @@ size_t utf8_complete_len(const std::string &s) {
 
 extern "C" {
 
+// Set from Kotlin when the person taps Cancel while a model is loading.
+static std::atomic<bool> g_cancel_load{false};
+
 // Reports model-loading progress (0..1) back to Kotlin. llama.cpp calls this on the loading thread.
 struct LoadProgress {
     JNIEnv *env;
@@ -97,7 +101,12 @@ static bool load_progress(float p, void *user) {
         lp->env->CallVoidMethod(lp->cb, lp->mid, p);
         if (lp->env->ExceptionCheck()) lp->env->ExceptionClear();
     }
-    return true;  // keep loading
+    return !g_cancel_load.load();  // false makes llama.cpp stop loading
+}
+
+JNIEXPORT void JNICALL
+Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeCancelLoad(JNIEnv *, jobject) {
+    g_cancel_load.store(true);
 }
 
 JNIEXPORT jlong JNICALL
@@ -111,6 +120,7 @@ Java_com_engineerharish_pocketlm_engine_LlamaBridge_nativeLoad(
     const char *path = env->GetStringUTFChars(jpath, nullptr);
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = n_gpu_layers;
+    g_cancel_load.store(false);
     LoadProgress lp{env, progress, nullptr, -1};
     if (progress) {
         jclass pc = env->GetObjectClass(progress);

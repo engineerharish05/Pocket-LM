@@ -102,6 +102,8 @@ data class DownloadInfo(
     val downloadedBytes: Long,
     val totalBytes: Long,
     val failed: Boolean,
+    /** The file is fully downloaded and is being checked against Hugging Face's checksum. */
+    val checking: Boolean = false,
 ) {
     val progress: Float
         get() = if (totalBytes > 0) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f

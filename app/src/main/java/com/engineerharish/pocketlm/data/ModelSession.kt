@@ -24,6 +24,18 @@ class ModelSession(
     private val _state = MutableStateFlow<LoadState>(LoadState.Idle)
     val state: StateFlow<LoadState> = _state.asStateFlow()
     private val mutex = Mutex()
+    @Volatile private var cancelRequested = false
+    /** True when the last load ended because the person tapped Cancel (so no error message is needed). */
+    @Volatile var lastWasCancelled = false
+        private set
+
+    /** Stops a model that is still loading. */
+    fun cancelLoad() {
+        if (_state.value is LoadState.Loading) {
+            cancelRequested = true
+            engine.cancelLoad()
+        }
+    }
 
     /** Loads [model], or keeps it if it's already loaded with the same memory settings. */
     suspend fun load(model: LocalModel): Boolean = mutex.withLock {
@@ -34,8 +46,18 @@ class ModelSession(
         val loraKey = loras.joinToString { it.first.name + it.second }
         if (current is LoadState.Ready && current.model.file == model.file && current.contextLength == ms.contextLength &&
             current.threads == ms.threads && current.loraKey == loraKey && current.mmprojPath == model.mmproj?.absolutePath) return@withLock true
+        cancelRequested = false
+        lastWasCancelled = false
         _state.value = LoadState.Loading(model.displayName)
         val ok = engine.load(model.file.absolutePath, ms.contextLength, ms.threads, model.mmproj?.absolutePath, loras.map { it.first.absolutePath to it.second }) { p -> _state.value = LoadState.Loading(model.displayName, p) }
+        if (cancelRequested) {
+            // Cancelled: free whatever was loaded and go back to "no model".
+            engine.unload()
+            lastWasCancelled = true
+            cancelRequested = false
+            _state.value = LoadState.Idle
+            return@withLock false
+        }
         _state.value = if (ok) {
             LoadState.Ready(model, ms.contextLength, ms.threads, engine.hasVision, loraKey, model.mmproj?.absolutePath)
         } else {

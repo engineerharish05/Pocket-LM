@@ -14,6 +14,7 @@ class PocketLmApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.engineerharish.pocketlm.data.CrashLog.install(filesDir)
         container = AppContainer(this)
     }
 }

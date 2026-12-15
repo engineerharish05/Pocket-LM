@@ -182,14 +182,14 @@ private fun DownloadCard(d: DownloadInfo, onCancel: () -> Unit) {
         if (d.failed) {
             Text("Download failed. Check your internet and try again.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
         } else {
-            NeoPixelProgressLabeled("Downloading", d.progress, Modifier.padding(vertical = 8.dp), waiting = d.totalBytes <= 0)
+            NeoPixelProgressLabeled(if (d.checking) "Checking file" else "Downloading", d.progress, Modifier.padding(vertical = 8.dp), waiting = d.totalBytes <= 0 && !d.checking)
             Text(
-                if (d.totalBytes > 0) "${formatBytes(d.downloadedBytes)} of ${formatBytes(d.totalBytes)}" else "Waiting to start…",
+                if (d.checking) "Making sure the file is not damaged…" else if (d.totalBytes > 0) "${formatBytes(d.downloadedBytes)} of ${formatBytes(d.totalBytes)}" else "Waiting to start…",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Neo.InkSoft,
             )
         }
-        NeoButton(
+        if (!d.checking) NeoButton(
             if (d.failed) "Remove" else "Cancel",
             onClick = onCancel,
             color = Neo.Card,
