@@ -78,6 +78,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var nextId = 1L
     private var chatId = java.util.UUID.randomUUID().toString()
 
+    /** The message being edited. It stays on screen until the new text is sent. */
+    private val _editingId = MutableStateFlow<Long?>(null)
+    val editing: StateFlow<Boolean> = _editingId.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private val _pendingImage = MutableStateFlow<ByteArray?>(null)
     val pendingImage: StateFlow<ByteArray?> = _pendingImage.asStateFlow()
 
@@ -143,6 +147,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
             nextId = (loaded.maxOfOrNull { it.id } ?: 0L) + 1
             _pendingImage.value = null
+            _editingId.value = null
             _draft.value = ""
         }
     }
@@ -170,6 +175,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val image = _pendingImage.value
         val text = _draft.value.trim().ifEmpty { if (image != null) "Describe this picture." else "" }
         if (text.isEmpty() || _generating.value) return
+        // When editing, the old message and everything after it are replaced by the new one.
+        _editingId.value?.let { eid -> _messages.update { list -> list.takeWhile { it.id != eid } } }
+        _editingId.value = null
         _messages.update { it + UiMessage(nextId++, Role.User, text, image = image) }
         persist()
         _draft.value = ""
@@ -192,6 +200,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun newChat() {
         stop()
         c.speaker.stop()
+        _editingId.value = null
         chatId = java.util.UUID.randomUUID().toString()
         _messages.value = emptyList()
         character.value?.greeting?.takeIf { it.isNotBlank() }?.let {
@@ -203,18 +212,26 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Ask again: drop this reply (and anything after it) and generate a new one. */
     fun retry(id: Long) {
         if (_generating.value) return
+        cancelEdit()
         _messages.update { list -> list.takeWhile { it.id != id } }
         persist()
         generate()
     }
 
-    /** Edit a sent message: put it back in the box and remove it and everything after it. */
+    /** Edit a sent message: its text (and picture) go back in the box. The chat stays as it is until you send. */
     fun edit(id: Long) {
         if (_generating.value) return
-        val msg = _messages.value.firstOrNull { it.id == id } ?: return
+        val msg = _messages.value.firstOrNull { it.id == id && it.role == Role.User } ?: return
         _draft.value = msg.text
-        _messages.update { list -> list.takeWhile { it.id != id } }
-        persist()
+        _pendingImage.value = if (canUseImages()) msg.image else null
+        _editingId.value = id
+    }
+
+    fun cancelEdit() {
+        if (_editingId.value == null) return
+        _editingId.value = null
+        _draft.value = ""
+        _pendingImage.value = null
     }
 
     fun speak(text: String) = c.speaker.speak(splitThinking(text).answer)

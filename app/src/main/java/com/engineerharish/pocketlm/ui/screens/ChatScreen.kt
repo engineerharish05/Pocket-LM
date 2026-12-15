@@ -117,6 +117,7 @@ private val SUGGESTIONS = listOf(
 fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
     val messages by vm.messages.collectAsStateWithLifecycle()
     val homeSeed by vm.homeSeed.collectAsStateWithLifecycle()
+    val editing by vm.editing.collectAsStateWithLifecycle()
     val generating by vm.generating.collectAsStateWithLifecycle()
     val load by vm.loadState.collectAsStateWithLifecycle()
     val draft by vm.draft.collectAsStateWithLifecycle()
@@ -198,6 +199,16 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
             }
         }
 
+        if (editing) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).neo(color = Neo.Yellow, radius = 14.dp, shadow = 3.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Editing your message. Sending replaces it and what came after.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                NeoButton("Cancel", onClick = vm::cancelEdit, color = Neo.Card, small = true)
+            }
+        }
         pendingImage?.let { PendingImage(it, onRemove = vm::clearImage) }
         Composer(
             value = draft,

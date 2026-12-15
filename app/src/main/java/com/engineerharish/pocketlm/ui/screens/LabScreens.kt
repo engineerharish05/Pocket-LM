@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -128,8 +129,9 @@ fun BenchmarkScreen(onBack: () -> Unit, vm: LabViewModel = viewModel()) {
                 board.forEachIndexed { i, (model, tps) ->
                     NeoCard(Modifier.fillMaxWidth()) {
                         Row {
-                            Text("${i + 1}. $model", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                            Text(String.format(Locale.US, "%.1f t/s", tps), style = MaterialTheme.typography.labelLarge)
+                            Text("${i + 1}.", Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleMedium)
+                            Text(model, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(String.format(Locale.US, "%.1f t/s", tps), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge)
                         }
                         NeoProgress((tps / (best?.second ?: 1.0)).toFloat(), Modifier.padding(top = 8.dp))
                     }
@@ -137,7 +139,7 @@ fun BenchmarkScreen(onBack: () -> Unit, vm: LabViewModel = viewModel()) {
                 SectionLabel("Recent tests")
                 history.takeLast(8).reversed().forEach { r ->
                     Row(Modifier.fillMaxWidth()) {
-                        Text("${r.model} · ${fmt.format(java.util.Date(r.time))}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                        Text("${r.model} · ${fmt.format(java.util.Date(r.time))}", Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(String.format(Locale.US, "%.1f", r.tokensPerSecond), style = MaterialTheme.typography.bodyMedium)
                     }
                 }

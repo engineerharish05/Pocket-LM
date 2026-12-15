@@ -17,7 +17,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import com.engineerharish.pocketlm.ui.components.neo
 import com.engineerharish.pocketlm.ui.components.LocalOpenDrawer
 import com.engineerharish.pocketlm.R
@@ -216,7 +216,7 @@ private fun MainShell(onShowWelcome: () -> Unit) {
         gesturesEnabled = isRoot || drawerState.isOpen,
         drawerContent = {
             DrawerContent(
-                current = if (route == Routes.HISTORY) Routes.HISTORY else currentTab,
+                current = if (route == Routes.HISTORY || route == Routes.HELP || route == Routes.ABOUT) route else currentTab,
                 recents = recents,
                 onNewChat = {
                     drawerScope.launch { drawerState.close() }
@@ -362,8 +362,8 @@ private fun DrawerContent(
             Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(3.dp).background(Neo.Ink))
             tabs.filter { it.route != Routes.CHAT }.forEach { tab -> DrawerItem(tab.label, tab.icon, current == tab.route) { onSelect(tab.route) } }
             Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(3.dp).background(Neo.Ink))
-            DrawerItem("Help", Icons.Outlined.HelpOutline, false) { onSelect(Routes.HELP) }
-            DrawerItem("About", Icons.Outlined.Info, false) { onSelect(Routes.ABOUT) }
+            DrawerItem("Help", Icons.AutoMirrored.Outlined.HelpOutline, current == Routes.HELP) { onSelect(Routes.HELP) }
+            DrawerItem("About", Icons.Outlined.Info, current == Routes.ABOUT) { onSelect(Routes.ABOUT) }
         }
     }
 }
