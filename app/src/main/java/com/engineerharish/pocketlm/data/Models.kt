@@ -16,6 +16,12 @@ class LocalModel(val file: File) {
 
     /** Image projector file that lets this model see pictures, if one is installed. */
     val mmproj: File? get() = File(file.parentFile, MMPROJ_PREFIX + fileName).takeIf { it.isFile }
+        ?: File(file.parentFile, MMPROJ_PREFIX + fileName + LINK_SUFFIX).takeIf { it.isFile }
+    /** True when the image file also stays where the person keeps it. */
+    val mmprojIsLinked: Boolean get() = mmproj?.name?.endsWith(LINK_SUFFIX) == true
+    val mmprojLinkUri: String? get() = mmproj?.takeIf { it.name.endsWith(LINK_SUFFIX) }?.let { f ->
+        runCatching { org.json.JSONObject(f.readText()).optString("uri") }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
     val canSeeImages: Boolean get() = mmproj != null
     val fileName: String get() = file.name.removeSuffix(LINK_SUFFIX)
     val displayName: String get() = fileName.removeSuffix(".gguf").removeSuffix(".GGUF")

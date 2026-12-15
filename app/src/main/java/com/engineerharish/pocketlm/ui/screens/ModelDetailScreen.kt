@@ -103,7 +103,7 @@ fun ModelDetailScreen(
 
             SectionLabel("Image chat")
             val picker = androidx.activity.compose.rememberLauncherForActivityResult(
-                androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+                com.engineerharish.pocketlm.ui.components.OpenPersistableDocument(),
             ) { uri -> if (uri != null) vm.importProjector(uri) { refresh++ } }
             NeoCard(Modifier.fillMaxWidth()) {
                 key(refresh) {

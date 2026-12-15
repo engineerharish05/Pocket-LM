@@ -70,15 +70,24 @@ class ModelRepository(private val context: Context) {
         return downloadManager.enqueue(request)
     }
 
-    /** Adds an image projector file the user picked, linking it to [model]. */
+    /** Adds an image projector file the user picked for [model]. It stays where it is when Android allows that; otherwise it is copied. */
     suspend fun importProjector(model: LocalModel, uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val target = File(dir, MMPROJ_PREFIX + model.fileName)
-            val input = context.contentResolver.openInputStream(uri) ?: error("Couldn't open that file.")
-            input.use { inp ->
+            val copy = File(dir, MMPROJ_PREFIX + model.fileName)
+            val link = File(dir, MMPROJ_PREFIX + model.fileName + LINK_SUFFIX)
+            context.contentResolver.openInputStream(uri)?.use { inp ->
                 val magic = ByteArray(4)
                 require(inp.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF") { "That file isn't a GGUF file." }
-                target.outputStream().use { out -> out.write(magic); inp.copyTo(out, 1 shl 20) }
+            } ?: error("Couldn't open that file.")
+            if (runCatching { writeLink(uri, link) }.isSuccess) {
+                copy.delete()
+            } else {
+                problems.tryEmit("Android wouldn't let Pocket LM use that file where it is, so it was copied into the app instead.")
+                val size = sizeOf(uri)
+                if (size > 0) require(dir.usableSpace > size + (50L shl 20)) { "Not enough free space for this file." }
+                context.contentResolver.openInputStream(uri)?.use { inp -> copy.outputStream().use { out -> inp.copyTo(out, 1 shl 20) } }
+                    ?: error("Couldn't open that file.")
+                link.delete()
             }
             Unit
         }
@@ -218,6 +227,14 @@ class ModelRepository(private val context: Context) {
 
     /** Remembers the file's place instead of copying it. Throws if the file can't be reopened later. */
     private fun linkInPlace(uri: Uri, name: String): LocalModel {
+        File(dir, name).delete()  // a copy of the same name is replaced by the link
+        val linkFile = File(dir, name + LINK_SUFFIX)
+        writeLink(uri, linkFile)
+        return LocalModel(linkFile)
+    }
+
+    /** Takes a lasting permission for [uri], checks the engine will be able to open it, and writes the link file. */
+    private fun writeLink(uri: Uri, linkFile: File) {
         val cr = context.contentResolver
         cr.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val pfd = cr.openFileDescriptor(uri, "r") ?: error("No file handle.")
@@ -229,10 +246,7 @@ class ModelRepository(private val context: Context) {
             }
             check(again == "GGUF") { "Can't reopen." }
             val size = it.statSize.takeIf { s -> s > 0 } ?: sizeOf(uri)
-            File(dir, name).delete()  // a copy of the same name is replaced by the link
-            val linkFile = File(dir, name + LINK_SUFFIX)
             linkFile.writeText(org.json.JSONObject().put("uri", uri.toString()).put("size", size).toString())
-            return LocalModel(linkFile)
         }
     }
 
@@ -282,6 +296,9 @@ class ModelRepository(private val context: Context) {
     suspend fun delete(model: LocalModel) = withContext(Dispatchers.IO) {
         // For a model kept in place only the small link is removed. The person's own file is never touched.
         model.linkUri?.let { u ->
+            runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(u), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+        model.mmprojLinkUri?.let { u ->
             runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(u), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         }
         model.file.delete()

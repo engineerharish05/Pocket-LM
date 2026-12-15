@@ -35,6 +35,7 @@ class ModelSession(
 
     /** For a model that stays where the person keeps it, this holds the open file while the model is in memory. */
     private var heldFd: ParcelFileDescriptor? = null
+    private var heldMmprojFd: ParcelFileDescriptor? = null
 
     /** Stops a model that is still loading. */
     fun cancelLoad() {
@@ -74,12 +75,29 @@ class ModelSession(
             path = model.file.absolutePath
         }
 
-        val ok = engine.load(path, ms.contextLength, ms.threads, model.mmproj?.absolutePath, loras.map { it.first.absolutePath to it.second }) { p -> _state.value = LoadState.Loading(model.displayName, p) }
+        // The same for an image file that stays in place.
+        var newMmFd: ParcelFileDescriptor? = null
+        var mmprojPath: String? = model.mmproj?.absolutePath
+        if (model.mmprojIsLinked) {
+            newMmFd = runCatching { context.contentResolver.openFileDescriptor(Uri.parse(model.mmprojLinkUri), "r") }.getOrNull()
+            if (newMmFd == null) {
+                runCatching { newFd?.close() }
+                _state.value = LoadState.Failed(
+                    model.displayName,
+                    "Pocket LM can't reach this model's image file any more. Add the image file again from the model's page.",
+                )
+                return@withLock false
+            }
+            mmprojPath = "/proc/self/fd/${newMmFd.fd}"
+        }
+
+        val ok = engine.load(path, ms.contextLength, ms.threads, mmprojPath, loras.map { it.first.absolutePath to it.second }) { p -> _state.value = LoadState.Loading(model.displayName, p) }
         if (cancelRequested) {
             // Cancelled: free whatever was loaded and go back to "no model".
             engine.unload()
             closeHeld()
             runCatching { newFd?.close() }
+            runCatching { newMmFd?.close() }
             lastWasCancelled = true
             cancelRequested = false
             _state.value = LoadState.Idle
@@ -87,7 +105,7 @@ class ModelSession(
         }
         // The previous model (if any) was freed inside engine.load, so its file can be closed now.
         closeHeld()
-        if (ok) heldFd = newFd else runCatching { newFd?.close() }
+        if (ok) { heldFd = newFd; heldMmprojFd = newMmFd } else { runCatching { newFd?.close() }; runCatching { newMmFd?.close() } }
         _state.value = if (ok) {
             LoadState.Ready(model, ms.contextLength, ms.threads, engine.hasVision, loraKey, model.mmproj?.absolutePath)
         } else {
@@ -108,7 +126,9 @@ class ModelSession(
 
     private fun closeHeld() {
         runCatching { heldFd?.close() }
+        runCatching { heldMmprojFd?.close() }
         heldFd = null
+        heldMmprojFd = null
     }
 
     fun isLoaded(model: LocalModel): Boolean =
