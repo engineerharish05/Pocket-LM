@@ -179,7 +179,12 @@ fun ModelDetailScreen(
             onDismissRequest = { confirmDelete = false },
             containerColor = Neo.Card,
             title = { Text("Delete ${model.displayName}?", fontWeight = FontWeight.Black) },
-            text = { Text("This frees ${formatBytes(model.sizeBytes)}. You can download it again later.") },
+            text = {
+                Text(
+                    if (model.isLinked) "This only removes it from Pocket LM. Your original file stays where it is and is not touched."
+                    else "This frees ${formatBytes(model.sizeBytes)}. You can download it again later.",
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false

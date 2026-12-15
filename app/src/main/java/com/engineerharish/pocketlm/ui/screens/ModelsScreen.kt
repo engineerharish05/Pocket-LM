@@ -69,7 +69,7 @@ fun ModelsScreen(onOpenModel: (String) -> Unit, onSearch: (String) -> Unit, vm: 
     var query by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val picker = rememberLauncherForActivityResult(com.engineerharish.pocketlm.ui.components.OpenPersistableDocument()) { uri ->
         if (uri != null) vm.importModel(uri)
     }
     LaunchedEffect(Unit) {

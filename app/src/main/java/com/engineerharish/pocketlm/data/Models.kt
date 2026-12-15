@@ -7,13 +7,23 @@ import java.util.Locale
 
 /** A .gguf file stored on the phone. */
 class LocalModel(val file: File) {
+    /** True when the model stays where the person keeps it and [file] is only a small link to it. */
+    val isLinked: Boolean get() = file.name.endsWith(LINK_SUFFIX)
+    private val link: org.json.JSONObject? by lazy {
+        if (isLinked) runCatching { org.json.JSONObject(file.readText()) }.getOrNull() else null
+    }
+    val linkUri: String? get() = link?.optString("uri")?.takeIf { it.isNotBlank() }
+
     /** Image projector file that lets this model see pictures, if one is installed. */
-    val mmproj: File? get() = File(file.parentFile, MMPROJ_PREFIX + file.name).takeIf { it.isFile }
+    val mmproj: File? get() = File(file.parentFile, MMPROJ_PREFIX + fileName).takeIf { it.isFile }
     val canSeeImages: Boolean get() = mmproj != null
-    val fileName: String get() = file.name
-    val displayName: String get() = file.name.removeSuffix(".gguf").removeSuffix(".GGUF")
-    val sizeBytes: Long get() = file.length()
+    val fileName: String get() = file.name.removeSuffix(LINK_SUFFIX)
+    val displayName: String get() = fileName.removeSuffix(".gguf").removeSuffix(".GGUF")
+    val sizeBytes: Long get() = if (isLinked) (link?.optLong("size") ?: 0L) else file.length()
 }
+
+/** A model kept in place is stored as "name.gguf.link": a tiny file that remembers where the real file is. */
+const val LINK_SUFFIX = ".link"
 
 const val MMPROJ_PREFIX = "mmproj-"
 

@@ -24,7 +24,7 @@ class AppContainer(context: Context) {
     val engine = LlamaEngine()
     val models = ModelRepository(context)
     val settings = SettingsRepository(context)
-    val session = ModelSession(engine, settings)
+    val session = ModelSession(engine, settings, context)
     val speaker = Speaker(context)
     val chats = com.engineerharish.pocketlm.data.ChatStore(context)
     /** Asks the chat page to start a new chat or open a saved one (from the side menu or history page). */

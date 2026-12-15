@@ -1,5 +1,8 @@
 package com.engineerharish.pocketlm.data
 
+import android.content.Context
+import android.net.Uri
+import android.os.ParcelFileDescriptor
 import com.engineerharish.pocketlm.engine.LlamaEngine
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +23,7 @@ sealed interface LoadState {
 class ModelSession(
     private val engine: LlamaEngine,
     private val settings: SettingsRepository,
+    private val context: Context,
 ) {
     private val _state = MutableStateFlow<LoadState>(LoadState.Idle)
     val state: StateFlow<LoadState> = _state.asStateFlow()
@@ -28,6 +32,9 @@ class ModelSession(
     /** True when the last load ended because the person tapped Cancel (so no error message is needed). */
     @Volatile var lastWasCancelled = false
         private set
+
+    /** For a model that stays where the person keeps it, this holds the open file while the model is in memory. */
+    private var heldFd: ParcelFileDescriptor? = null
 
     /** Stops a model that is still loading. */
     fun cancelLoad() {
@@ -49,15 +56,38 @@ class ModelSession(
         cancelRequested = false
         lastWasCancelled = false
         _state.value = LoadState.Loading(model.displayName)
-        val ok = engine.load(model.file.absolutePath, ms.contextLength, ms.threads, model.mmproj?.absolutePath, loras.map { it.first.absolutePath to it.second }) { p -> _state.value = LoadState.Loading(model.displayName, p) }
+
+        // A model kept in place is opened through Android's file picker permission.
+        var newFd: ParcelFileDescriptor? = null
+        val path: String
+        if (model.isLinked) {
+            newFd = runCatching { context.contentResolver.openFileDescriptor(Uri.parse(model.linkUri), "r") }.getOrNull()
+            if (newFd == null) {
+                _state.value = LoadState.Failed(
+                    model.displayName,
+                    "Pocket LM can't reach this file any more. If you moved or deleted it, remove this model here and add it again.",
+                )
+                return@withLock false
+            }
+            path = "/proc/self/fd/${newFd.fd}"
+        } else {
+            path = model.file.absolutePath
+        }
+
+        val ok = engine.load(path, ms.contextLength, ms.threads, model.mmproj?.absolutePath, loras.map { it.first.absolutePath to it.second }) { p -> _state.value = LoadState.Loading(model.displayName, p) }
         if (cancelRequested) {
             // Cancelled: free whatever was loaded and go back to "no model".
             engine.unload()
+            closeHeld()
+            runCatching { newFd?.close() }
             lastWasCancelled = true
             cancelRequested = false
             _state.value = LoadState.Idle
             return@withLock false
         }
+        // The previous model (if any) was freed inside engine.load, so its file can be closed now.
+        closeHeld()
+        if (ok) heldFd = newFd else runCatching { newFd?.close() }
         _state.value = if (ok) {
             LoadState.Ready(model, ms.contextLength, ms.threads, engine.hasVision, loraKey, model.mmproj?.absolutePath)
         } else {
@@ -72,7 +102,13 @@ class ModelSession(
 
     suspend fun unload() = mutex.withLock {
         engine.unload()
+        closeHeld()
         _state.value = LoadState.Idle
+    }
+
+    private fun closeHeld() {
+        runCatching { heldFd?.close() }
+        heldFd = null
     }
 
     fun isLoaded(model: LocalModel): Boolean =

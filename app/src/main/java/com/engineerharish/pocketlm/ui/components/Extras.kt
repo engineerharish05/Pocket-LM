@@ -185,6 +185,14 @@ fun DeleteChatDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
+/** File picker that also lets the app keep reading the chosen file later (needed to use a model where it sits). */
+class OpenPersistableDocument : androidx.activity.result.contract.ActivityResultContracts.OpenDocument() {
+    override fun createIntent(context: android.content.Context, input: Array<String>): android.content.Intent =
+        super.createIntent(context, input).addFlags(
+            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+        )
+}
+
 /** Opens Android's share sheet with a chat as plain text, so the person picks where it goes. */
 fun shareChatText(context: android.content.Context, title: String, text: String) {
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")

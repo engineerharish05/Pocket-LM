@@ -36,16 +36,20 @@ class ModelRepository(private val context: Context) {
     /** Rescans the models folder and download progress. Safe to call often. */
     suspend fun refresh() = withContext(Dispatchers.IO) {
         pollDownloads()
-        _models.value = dir.listFiles { f -> f.isFile && f.name.endsWith(".gguf", ignoreCase = true) && !f.name.startsWith(MMPROJ_PREFIX) }
+        _models.value = dir.listFiles { f ->
+            f.isFile && !f.name.startsWith(MMPROJ_PREFIX) &&
+                (f.name.endsWith(".gguf", ignoreCase = true) || f.name.endsWith(".gguf$LINK_SUFFIX", ignoreCase = true))
+        }
             ?.sortedBy { it.name.lowercase() }
             ?.map { LocalModel(it) }
             ?: emptyList()
     }
 
     fun find(fileName: String): LocalModel? =
-        File(dir, fileName).takeIf { it.isFile }?.let { LocalModel(it) }
+        (File(dir, fileName).takeIf { it.isFile } ?: File(dir, fileName + LINK_SUFFIX).takeIf { it.isFile })?.let { LocalModel(it) }
 
-    fun totalBytes(): Long = _models.value.sumOf { it.sizeBytes }
+    /** Space the app itself uses. Models kept in place belong to the person, so they are not counted. */
+    fun totalBytes(): Long = _models.value.filter { !it.isLinked }.sumOf { it.sizeBytes }
 
     fun startDownload(model: CatalogModel, wifiOnly: Boolean): Long {
         val id = enqueue(model.url, model.fileName, wifiOnly)
@@ -103,6 +107,7 @@ class ModelRepository(private val context: Context) {
             }
         }
         if (target.exists()) target.delete()
+        File(target.parentFile, target.name + LINK_SUFFIX).delete()  // a downloaded copy replaces a link of the same name
         part.renameTo(target)
     }
 
@@ -185,39 +190,69 @@ class ModelRepository(private val context: Context) {
     }
 
     /** Copies a .gguf file the user picked (from Downloads, a USB drive, etc.) into the app. */
+    /**
+     * Adds a model the person picked. It is kept where it is (no copy, no extra space) when Android lets the app
+     * read it again later. If not, it is copied into the app.
+     */
     suspend fun importModel(uri: Uri): Result<LocalModel> = withContext(Dispatchers.IO) {
         runCatching {
             val name = displayName(uri) ?: "imported-${System.currentTimeMillis()}.gguf"
             require(name.endsWith(".gguf", ignoreCase = true)) { "Please pick a .gguf file." }
             require(!name.startsWith(MMPROJ_PREFIX, ignoreCase = true)) { "That is an image file (mmproj). Open its model, then use Add image file." }
-            val target = File(dir, name)
-            val tmp = File(dir, "$name.importing")
-            val size = sizeOf(uri)
-            if (size > 0) {
-                val free = dir.usableSpace
-                require(free > size + (50L shl 20)) {
-                    "Not enough free space. This file needs about ${formatBytes(size)} and only ${formatBytes(free)} is free."
-                }
-            }
-            val input = context.contentResolver.openInputStream(uri)
-                ?: error("Couldn't open that file.")
-            input.use { inp ->
+            val opened = context.contentResolver.openInputStream(uri) ?: error("Couldn't open that file.")
+            opened.use { inp ->
                 val magic = ByteArray(4)
-                require(inp.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF") {
-                    "That file isn't a GGUF model."
-                }
-                tmp.outputStream().use { out ->
-                    out.write(magic)
-                    inp.copyTo(out, 1 shl 20)
-                }
+                require(inp.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF") { "That file isn't a GGUF model." }
             }
-            if (target.exists()) target.delete()
-            check(tmp.renameTo(target)) { "Couldn't save the model." }
-            refresh()
-            LocalModel(target)
+            val linked = runCatching { linkInPlace(uri, name) }.getOrNull()
+            if (linked != null) {
+                refresh()
+                return@runCatching linked
+            }
+            problems.tryEmit("Android wouldn't let Pocket LM use that file where it is, so it was copied into the app instead.")
+            copyIn(uri, name)
         }.onFailure {
             dir.listFiles { f -> f.name.endsWith(".importing") }?.forEach { it.delete() }
         }
+    }
+
+    /** Remembers the file's place instead of copying it. Throws if the file can't be reopened later. */
+    private fun linkInPlace(uri: Uri, name: String): LocalModel {
+        val cr = context.contentResolver
+        cr.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val pfd = cr.openFileDescriptor(uri, "r") ?: error("No file handle.")
+        pfd.use {
+            // The engine opens the file again by its /proc path, and needs to jump around in it. Check both now.
+            android.system.Os.lseek(it.fileDescriptor, 0L, android.system.OsConstants.SEEK_SET)
+            val again = java.io.File("/proc/self/fd/${it.fd}").inputStream().use { i ->
+                ByteArray(4).also { b -> i.read(b) }.toString(Charsets.US_ASCII)
+            }
+            check(again == "GGUF") { "Can't reopen." }
+            val size = it.statSize.takeIf { s -> s > 0 } ?: sizeOf(uri)
+            File(dir, name).delete()  // a copy of the same name is replaced by the link
+            val linkFile = File(dir, name + LINK_SUFFIX)
+            linkFile.writeText(org.json.JSONObject().put("uri", uri.toString()).put("size", size).toString())
+            return LocalModel(linkFile)
+        }
+    }
+
+    private suspend fun copyIn(uri: Uri, name: String): LocalModel {
+        val target = File(dir, name)
+        val tmp = File(dir, "$name.importing")
+        val size = sizeOf(uri)
+        if (size > 0) {
+            val free = dir.usableSpace
+            require(free > size + (50L shl 20)) {
+                "Not enough free space. This file needs about ${formatBytes(size)} and only ${formatBytes(free)} is free."
+            }
+        }
+        val input = context.contentResolver.openInputStream(uri) ?: error("Couldn't open that file.")
+        input.use { inp -> tmp.outputStream().use { out -> inp.copyTo(out, 1 shl 20) } }
+        if (target.exists()) target.delete()
+        File(dir, name + LINK_SUFFIX).delete()
+        check(tmp.renameTo(target)) { "Couldn't save the model." }
+        refresh()
+        return LocalModel(target)
     }
 
     private fun sizeOf(uri: Uri): Long = runCatching {
@@ -245,6 +280,10 @@ class ModelRepository(private val context: Context) {
     }
 
     suspend fun delete(model: LocalModel) = withContext(Dispatchers.IO) {
+        // For a model kept in place only the small link is removed. The person's own file is never touched.
+        model.linkUri?.let { u ->
+            runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(u), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
         model.file.delete()
         model.mmproj?.delete()
         File(dir, "lora/" + model.fileName).deleteRecursively()
