@@ -64,6 +64,7 @@ class ModelSession(
         if (model.isLinked) {
             newFd = runCatching { context.contentResolver.openFileDescriptor(Uri.parse(model.linkUri), "r") }.getOrNull()
             if (newFd == null) {
+                engine.unload(); closeHeld()
                 _state.value = LoadState.Failed(
                     model.displayName,
                     "Pocket LM can't reach this file any more. If you moved or deleted it, remove this model here and add it again.",
@@ -82,6 +83,7 @@ class ModelSession(
             newMmFd = runCatching { context.contentResolver.openFileDescriptor(Uri.parse(model.mmprojLinkUri), "r") }.getOrNull()
             if (newMmFd == null) {
                 runCatching { newFd?.close() }
+                engine.unload(); closeHeld()
                 _state.value = LoadState.Failed(
                     model.displayName,
                     "Pocket LM can't reach this model's image file any more. Add the image file again from the model's page.",

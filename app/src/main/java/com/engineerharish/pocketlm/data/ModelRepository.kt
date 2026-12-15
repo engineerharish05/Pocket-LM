@@ -295,14 +295,16 @@ class ModelRepository(private val context: Context) {
 
     suspend fun delete(model: LocalModel) = withContext(Dispatchers.IO) {
         // For a model kept in place only the small link is removed. The person's own file is never touched.
-        model.linkUri?.let { u ->
+        val removed = listOfNotNull(model.file, model.mmproj)
+        val uris = listOfNotNull(model.linkUri, model.mmprojLinkUri)
+        removed.forEach { it.delete() }
+        // Two models can share one image file, so a permission is only given back when no other link uses it.
+        val stillUsed = dir.listFiles { f -> f.name.endsWith(LINK_SUFFIX) }.orEmpty().mapNotNull { f ->
+            runCatching { org.json.JSONObject(f.readText()).optString("uri") }.getOrNull()
+        }.toSet()
+        uris.filter { it !in stillUsed }.forEach { u ->
             runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(u), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         }
-        model.mmprojLinkUri?.let { u ->
-            runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(u), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        }
-        model.file.delete()
-        model.mmproj?.delete()
         File(dir, "lora/" + model.fileName).deleteRecursively()
         refresh()
     }

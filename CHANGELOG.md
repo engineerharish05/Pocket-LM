@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.3.0
+- Fix: removing one model no longer breaks another that shares the same image file; a model whose file can't be reached now frees the previously loaded model.
 - Import .gguf files in place: the model stays where you keep it and uses no extra space. If Android does not allow that for a file, it is copied as before. Image (mmproj) files can stay in place too. Removing such a model never deletes your original files.
 - Cancel button while a model is loading. Downloads from Hugging Face are checked against the published SHA-256 and deleted if damaged. Importing checks free space first. Reset settings keeps your characters, added skills and scores. Update check and opt-in crash report in About. Long-press a chat to export it as text.
 - Editing a message keeps the chat on screen (no jump to the home screen); a yellow bar shows you are editing, with Cancel. Help and About now highlight in the side menu. Benchmark leaderboard shows long model names.
