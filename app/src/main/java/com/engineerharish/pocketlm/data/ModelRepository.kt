@@ -79,10 +79,11 @@ class ModelRepository(private val context: Context) {
                 val magic = ByteArray(4)
                 require(inp.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF") { "That file isn't a GGUF file." }
             } ?: error("Couldn't open that file.")
-            if (runCatching { writeLink(uri, link) }.isSuccess) {
+            val linkTry = runCatching { writeLink(uri, link) }
+            if (linkTry.isSuccess) {
                 copy.delete()
             } else {
-                problems.tryEmit("Android wouldn't let Pocket LM use that file where it is, so it was copied into the app instead.")
+                problems.tryEmit("Android wouldn't let Pocket LM use that image file where it is, so it was copied into the app instead. Reason: ${why(linkTry.exceptionOrNull())}")
                 val size = sizeOf(uri)
                 if (size > 0) require(dir.usableSpace > size + (50L shl 20)) { "Not enough free space for this file." }
                 context.contentResolver.openInputStream(uri)?.use { inp -> copy.outputStream().use { out -> inp.copyTo(out, 1 shl 20) } }
@@ -213,12 +214,13 @@ class ModelRepository(private val context: Context) {
                 val magic = ByteArray(4)
                 require(inp.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF") { "That file isn't a GGUF model." }
             }
-            val linked = runCatching { linkInPlace(uri, name) }.getOrNull()
+            val tried = runCatching { linkInPlace(uri, name) }
+            val linked = tried.getOrNull()
             if (linked != null) {
                 refresh()
                 return@runCatching linked
             }
-            problems.tryEmit("Android wouldn't let Pocket LM use that file where it is, so it was copied into the app instead.")
+            problems.tryEmit("Android wouldn't let Pocket LM use that file where it is, so it was copied into the app instead. Reason: ${why(tried.exceptionOrNull())}")
             copyIn(uri, name)
         }.onFailure {
             dir.listFiles { f -> f.name.endsWith(".importing") }?.forEach { it.delete() }
@@ -233,18 +235,25 @@ class ModelRepository(private val context: Context) {
         return LocalModel(linkFile)
     }
 
+    private fun why(e: Throwable?): String = (e?.message ?: e?.javaClass?.simpleName ?: "unknown").take(160)
+
     /** Takes a lasting permission for [uri], checks the engine will be able to open it, and writes the link file. */
     private fun writeLink(uri: Uri, linkFile: File) {
         val cr = context.contentResolver
-        cr.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        val pfd = cr.openFileDescriptor(uri, "r") ?: error("No file handle.")
+        try { cr.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        catch (e: Exception) { throw IllegalStateException("the file app didn't allow a lasting permission (${e.javaClass.simpleName})", e) }
+        val pfd = try { cr.openFileDescriptor(uri, "r") } catch (e: Exception) { throw IllegalStateException("couldn't open a file handle (${e.javaClass.simpleName}: ${e.message})", e) }
+            ?: error("the file app gave no file handle")
         pfd.use {
             // The engine opens the file again by its /proc path, and needs to jump around in it. Check both now.
-            android.system.Os.lseek(it.fileDescriptor, 0L, android.system.OsConstants.SEEK_SET)
-            val again = java.io.File("/proc/self/fd/${it.fd}").inputStream().use { i ->
-                ByteArray(4).also { b -> i.read(b) }.toString(Charsets.US_ASCII)
-            }
-            check(again == "GGUF") { "Can't reopen." }
+            try { android.system.Os.lseek(it.fileDescriptor, 0L, android.system.OsConstants.SEEK_SET) }
+            catch (e: Exception) { throw IllegalStateException("the file can't be read at random positions (${e.message})", e) }
+            val again = try {
+                java.io.File("/proc/self/fd/${it.fd}").inputStream().use { i ->
+                    ByteArray(4).also { b -> i.read(b) }.toString(Charsets.US_ASCII)
+                }
+            } catch (e: Exception) { throw IllegalStateException("Android blocks reopening it (${e.message})", e) }
+            check(again == "GGUF") { "reopened file didn't read correctly" }
             val size = it.statSize.takeIf { s -> s > 0 } ?: sizeOf(uri)
             linkFile.writeText(org.json.JSONObject().put("uri", uri.toString()).put("size", size).toString())
         }
