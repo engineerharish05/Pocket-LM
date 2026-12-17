@@ -17,7 +17,7 @@ val SKILLS = listOf(
     Skill("datetime", "Date and time", "Tells the model today's date and the time.", false),
     Skill("phone", "Phone actions in chat", "Say \"set a timer for 10 minutes\", \"call 98...\" or \"navigate to ...\" and Chat offers a confirm button.", false),
     Skill("calculator", "Calculator", "Does the maths for sums like 12*(3+4), so answers are exact.", false),
-    Skill("websearch", "Web search", "Searches the web (DuckDuckGo) and gives the model the top results.", true),
+    Skill("websearch", "Web search", "Searches the web (Google, or DuckDuckGo if Google blocks it) and gives the model the top results.", true),
     Skill("wikipedia", "Wikipedia", "Looks up a short summary online to ground answers.", true),
 )
 
@@ -41,7 +41,21 @@ object Skills {
     }
 
     /** Top web results as short "title: snippet" lines, or null. */
-    suspend fun webSearch(query: String): String? = withContext(Dispatchers.IO) {
+    /** Google first. Google often blocks apps, so if it gives nothing usable, DuckDuckGo is used instead. */
+    suspend fun webSearch(query: String): String? = googleSearch(query) ?: duckSearch(query)
+
+    private suspend fun googleSearch(query: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val html = SafeHttp.get("https://www.google.com/search?hl=en&num=5&q=" + URLEncoder.encode(query.take(120), "UTF-8"), maxChars = 1_000_000, requireOk = true, browserLike = true)
+            if (html.contains("enablejs", true) || html.contains("unusual traffic", true)) return@runCatching null
+            val titles = Regex("<h3[^>]*>(.*?)</h3>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { clean(it.groupValues[1]) }.filter { it.isNotBlank() }.toList()
+            val snippets = Regex("""class="VwiC3b[^"]*"[^>]*>(.*?)</div>""", RegexOption.DOT_MATCHES_ALL).findAll(html).map { clean(it.groupValues[1]) }.filter { it.isNotBlank() }.toList()
+            if (titles.isEmpty() || snippets.isEmpty()) null
+            else titles.zip(snippets).take(4).joinToString("\n") { (t, s) -> "- $t: $s" }.ifBlank { null }
+        }.getOrNull()
+    }
+
+    private suspend fun duckSearch(query: String): String? = withContext(Dispatchers.IO) {
         runCatching {
             val html = fetch("https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(query.take(120), "UTF-8"))
             val titles = Regex("""class="result__a"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).findAll(html).map { clean(it.groupValues[1]) }.toList()
