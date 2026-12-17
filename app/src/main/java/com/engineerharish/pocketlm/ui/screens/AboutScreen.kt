@@ -57,7 +57,7 @@ fun AboutScreen(onBack: () -> Unit, onHelp: () -> Unit, onShowWelcome: () -> Uni
                 Text("What this app can use, in simple words", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Internet: yes. Only to download models and for web features you switch on. Offline only in Settings turns it off.\n\n" +
-                    "Microphone: the app has no microphone permission. When you tap the mic, your phone's own voice typing screen opens. That screen listens, not this app.\n\n" +
+                    "Microphone: when you tap the mic, your phone's own voice typing screen opens, and that screen listens, not this app. Only if your phone has no such screen does Pocket LM ask for the microphone itself, when you tap Record. You can say no, and it never listens in the background.\n\n" +
                     "Files and storage: by default the app cannot look through your phone. When you import a model or choose a photo, Android's picker opens and the app gets only the one item you pick. If you want a model used where it sits, with no copy, you can turn on \"All files access\" for Pocket LM in Android settings. It is off until you do, the app still only opens files you pick, and you can turn it off any time.\n\n" +
                     "Camera, contacts, location: never used.\n\n" +
                     "This is why Android never shows a permission pop-up for Pocket LM.",

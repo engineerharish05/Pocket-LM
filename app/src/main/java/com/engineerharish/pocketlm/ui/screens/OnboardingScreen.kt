@@ -66,7 +66,7 @@ private val PAGES = listOf(
         "You stay in control",
         "Pocket LM asks for very little.",
         listOf(
-            "Internet is the only permission it uses by default. Storage access is optional and off until you turn it on. No microphone, camera or contacts permission",
+            "Internet is the only permission it uses by default. Storage access is optional and off until you turn it on. The microphone is asked for only if you use voice typing and your phone has no voice typing screen. No camera or contacts permission",
             "You pick each file or photo yourself, and the app sees only that one",
             "Small models can be wrong. Double-check anything important",
         ),

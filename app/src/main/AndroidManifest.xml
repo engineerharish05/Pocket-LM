@@ -7,6 +7,9 @@
          exactly where it sits, so it is not copied. Pocket LM only ever opens files the person picks. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
+    <!-- Asked for only if the phone has no built-in voice typing screen, and only when you tap Record. You can refuse. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <!-- Lets the app find the phone's text-to-speech and voice typing services. -->
     <queries>
         <intent>

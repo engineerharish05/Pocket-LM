@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.1
+- Fix: Audio Scribe and the chat mic said "Voice typing isn't available" on phones without a voice typing screen. They now listen inside the app instead, asking for the microphone only when you tap Record (you can refuse), with clearer messages when a language pack or internet is missing.
+
 ## 0.3.0
 - Repo: issue templates, Dependabot, CODEOWNERS, release-notes config, .editorconfig, .gitattributes, README badges and a full model table.
 - Seven more models in Get more: Qwen 2.5 1.5B and 3B, Qwen 3 4B, Llama 3.2 3B, Phi 3.5 mini, Qwen 2.5 Coder 1.5B, and Gemma 3 4B (sees images).
