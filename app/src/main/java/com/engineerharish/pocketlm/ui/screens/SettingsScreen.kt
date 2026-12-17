@@ -124,7 +124,7 @@ fun SettingsScreen(onOpenModels: () -> Unit, onOpenAbout: () -> Unit, vm: Settin
             NeoCard(Modifier.fillMaxWidth()) {
                 Text("What this app can access", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Internet: only to download models and for web skills.\nMicrophone: not needed. The mic button opens your phone's own voice typing screen, which has its own permission.\nStorage: not needed. Import opens Android's file picker, and the app gets only the file you pick. It never scans your phone.\nCamera, contacts, location: never used.",
+                    "Internet: only to download models and for web skills.\nMicrophone: not needed. The mic button opens your phone's own voice typing screen, which has its own permission.\nStorage: off by default. Import opens Android's file picker. If you turn on All files access in Android settings, models are used where they sit instead of being copied. The app still only opens files you pick and never scans your phone.\nCamera, contacts, location: never used.",
                     style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft, modifier = Modifier.padding(vertical = 6.dp),
                 )
             }

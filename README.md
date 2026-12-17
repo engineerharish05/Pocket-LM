@@ -86,7 +86,7 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and
 
 ## Security
 
-No backend, one permission (Internet), https only, size-limited web requests, cleaned file names, no backups. Details, known limits and how to report a problem are in [SECURITY.md](SECURITY.md).
+No backend, one permission in use by default (Internet; optional All files access to avoid copying models), https only, size-limited web requests, cleaned file names, no backups. Details, known limits and how to report a problem are in [SECURITY.md](SECURITY.md).
 
 ## Privacy
 

@@ -72,6 +72,14 @@ fun ModelsScreen(onOpenModel: (String) -> Unit, onSearch: (String) -> Unit, vm: 
     val picker = rememberLauncherForActivityResult(com.engineerharish.pocketlm.ui.components.OpenPersistableDocument()) { uri ->
         if (uri != null) vm.importModel(uri)
     }
+    val copyOffer by vm.copyOffer.collectAsStateWithLifecycle()
+    copyOffer?.let { u ->
+        com.engineerharish.pocketlm.ui.components.CopyChoiceDialog(
+            onAllow = { vm.dismissCopyOffer(); com.engineerharish.pocketlm.ui.components.openAllFilesAccessSettings(context) },
+            onCopy = { vm.importModel(u, allowCopy = true) },
+            onDismiss = { vm.dismissCopyOffer() },
+        )
+    }
     LaunchedEffect(Unit) {
         vm.notices.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }

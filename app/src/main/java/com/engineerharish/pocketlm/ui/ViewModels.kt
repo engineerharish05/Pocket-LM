@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.engineerharish.pocketlm.container
 import com.engineerharish.pocketlm.data.AppSettings
 import com.engineerharish.pocketlm.data.CatalogModel
+import com.engineerharish.pocketlm.data.NeedsCopyChoice
 import com.engineerharish.pocketlm.data.Character
 import com.engineerharish.pocketlm.data.LoadState
 import com.engineerharish.pocketlm.data.LocalModel
@@ -457,12 +458,18 @@ class ModelsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun importModel(uri: Uri) {
+    /** A file that can't be used where it is: waits for the person to choose between allowing access and copying. */
+    private val _copyOffer = MutableStateFlow<Uri?>(null)
+    val copyOffer: StateFlow<Uri?> = _copyOffer.asStateFlow()
+    fun dismissCopyOffer() { _copyOffer.value = null }
+
+    fun importModel(uri: Uri, allowCopy: Boolean = false) {
+        _copyOffer.value = null
         viewModelScope.launch {
             _importing.value = true
-            c.models.importModel(uri)
+            c.models.importModel(uri, allowCopy)
                 .onSuccess { _notices.tryEmit("Added ${it.displayName}.") }
-                .onFailure { _notices.tryEmit(it.message ?: "Import failed.") }
+                .onFailure { if (it is NeedsCopyChoice) _copyOffer.value = uri else _notices.tryEmit(it.message ?: "Import failed.") }
             _importing.value = false
         }
     }
@@ -530,16 +537,21 @@ class ModelConfigViewModel(app: Application, handle: SavedStateHandle) : Android
         update { it.copy(loras = it.loras.filter { l -> l.name != name }) }
     }
 
-    fun importProjector(uri: Uri, onDone: () -> Unit) {
+    private val _copyOffer = MutableStateFlow<Uri?>(null)
+    val copyOffer: StateFlow<Uri?> = _copyOffer.asStateFlow()
+    fun dismissCopyOffer() { _copyOffer.value = null }
+
+    fun importProjector(uri: Uri, allowCopy: Boolean = false, onDone: () -> Unit) {
         val m = model ?: return
+        _copyOffer.value = null
         viewModelScope.launch {
-            c.models.importProjector(m, uri)
+            c.models.importProjector(m, uri, allowCopy)
                 .onSuccess {
                     _notices.tryEmit("Image support added. It turns on next time the model loads.")
                     if (c.session.isLoaded(m)) c.session.unload()
                     onDone()
                 }
-                .onFailure { _notices.tryEmit(it.message ?: "Couldn't add that file.") }
+                .onFailure { if (it is NeedsCopyChoice) _copyOffer.value = uri else _notices.tryEmit(it.message ?: "Couldn't add that file.") }
         }
     }
 

@@ -13,14 +13,18 @@ class LocalModel(val file: File) {
         if (isLinked) runCatching { org.json.JSONObject(file.readText()) }.getOrNull() else null
     }
     val linkUri: String? get() = link?.optString("uri")?.takeIf { it.isNotBlank() }
+    /** Real location of the file, when Android's "All files access" was used to link it. */
+    val linkPath: String? get() = link?.optString("path")?.takeIf { it.isNotBlank() }
 
     /** Image projector file that lets this model see pictures, if one is installed. */
     val mmproj: File? get() = File(file.parentFile, MMPROJ_PREFIX + fileName).takeIf { it.isFile }
         ?: File(file.parentFile, MMPROJ_PREFIX + fileName + LINK_SUFFIX).takeIf { it.isFile }
     /** True when the image file also stays where the person keeps it. */
     val mmprojIsLinked: Boolean get() = mmproj?.name?.endsWith(LINK_SUFFIX) == true
-    val mmprojLinkUri: String? get() = mmproj?.takeIf { it.name.endsWith(LINK_SUFFIX) }?.let { f ->
-        runCatching { org.json.JSONObject(f.readText()).optString("uri") }.getOrNull()?.takeIf { it.isNotBlank() }
+    val mmprojLinkUri: String? get() = mmprojLinkField("uri")
+    val mmprojLinkPath: String? get() = mmprojLinkField("path")
+    private fun mmprojLinkField(key: String): String? = mmproj?.takeIf { it.name.endsWith(LINK_SUFFIX) }?.let { f ->
+        runCatching { org.json.JSONObject(f.readText()).optString(key) }.getOrNull()?.takeIf { it.isNotBlank() }
     }
     val canSeeImages: Boolean get() = mmproj != null
     val fileName: String get() = file.name.removeSuffix(LINK_SUFFIX)

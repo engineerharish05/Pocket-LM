@@ -37,6 +37,8 @@ class ModelSession(
     private var heldFd: ParcelFileDescriptor? = null
     private var heldMmprojFd: ParcelFileDescriptor? = null
 
+    private val unreachable = "Pocket LM can't read this file any more. If you moved or deleted it, or turned off All files access, fix that or remove this model here and add it again."
+
     /** Stops a model that is still loading. */
     fun cancelLoad() {
         if (_state.value is LoadState.Loading) {
@@ -61,7 +63,14 @@ class ModelSession(
         // A model kept in place is opened through Android's file picker permission.
         var newFd: ParcelFileDescriptor? = null
         val path: String
-        if (model.isLinked) {
+        if (model.isLinked && model.linkPath != null) {
+            if (!File(model.linkPath!!).canRead()) {
+                engine.unload(); closeHeld()
+                _state.value = LoadState.Failed(model.displayName, unreachable)
+                return@withLock false
+            }
+            path = model.linkPath!!
+        } else if (model.isLinked) {
             newFd = runCatching { context.contentResolver.openFileDescriptor(Uri.parse(model.linkUri), "r") }.getOrNull()
             if (newFd == null) {
                 engine.unload(); closeHeld()
@@ -79,7 +88,15 @@ class ModelSession(
         // The same for an image file that stays in place.
         var newMmFd: ParcelFileDescriptor? = null
         var mmprojPath: String? = model.mmproj?.absolutePath
-        if (model.mmprojIsLinked) {
+        if (model.mmprojIsLinked && model.mmprojLinkPath != null) {
+            if (!File(model.mmprojLinkPath!!).canRead()) {
+                runCatching { newFd?.close() }
+                engine.unload(); closeHeld()
+                _state.value = LoadState.Failed(model.displayName, "Pocket LM can't read this model's image file any more. Add the image file again from the model's page.")
+                return@withLock false
+            }
+            mmprojPath = model.mmprojLinkPath
+        } else if (model.mmprojIsLinked) {
             newMmFd = runCatching { context.contentResolver.openFileDescriptor(Uri.parse(model.mmprojLinkUri), "r") }.getOrNull()
             if (newMmFd == null) {
                 runCatching { newFd?.close() }

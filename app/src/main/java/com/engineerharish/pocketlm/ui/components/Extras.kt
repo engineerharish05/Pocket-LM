@@ -185,6 +185,42 @@ fun DeleteChatDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
+/** Shown when a file can't be used where it is: allow All files access in Android settings, or copy it. */
+@Composable
+fun CopyChoiceDialog(onAllow: () -> Unit, onCopy: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Neo.Card,
+        title = { Text("Use it without copying?") },
+        text = {
+            Text(
+                "Android doesn't let Pocket LM use this file where it is. To avoid a copy, turn on \"All files access\" for Pocket LM in the " +
+                    "screen that opens, come back, and pick the file again. Pocket LM only opens files you pick, and you can turn this off any time.\n\n" +
+                    "Or copy it into the app (this uses extra space).",
+            )
+        },
+        confirmButton = { TextButton(onClick = onAllow) { Text("Allow access") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onCopy) { Text("Copy instead") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+}
+
+/** Opens Android's "All files access" page for this app. */
+fun openAllFilesAccessSettings(context: android.content.Context) {
+    val pkg = android.net.Uri.parse("package:" + context.packageName)
+    val intent = android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkg)
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }.onFailure {
+        runCatching {
+            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+}
+
 /** File picker that also lets the app keep reading the chosen file later (needed to use a model where it sits). */
 class OpenPersistableDocument : androidx.activity.result.contract.ActivityResultContracts.OpenDocument() {
     override fun createIntent(context: android.content.Context, input: Array<String>): android.content.Intent =

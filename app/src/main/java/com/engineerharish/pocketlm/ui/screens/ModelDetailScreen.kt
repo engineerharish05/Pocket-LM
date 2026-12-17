@@ -105,6 +105,15 @@ fun ModelDetailScreen(
             val picker = androidx.activity.compose.rememberLauncherForActivityResult(
                 com.engineerharish.pocketlm.ui.components.OpenPersistableDocument(),
             ) { uri -> if (uri != null) vm.importProjector(uri) { refresh++ } }
+            val copyOffer by vm.copyOffer.collectAsStateWithLifecycle()
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            copyOffer?.let { u ->
+                com.engineerharish.pocketlm.ui.components.CopyChoiceDialog(
+                    onAllow = { vm.dismissCopyOffer(); com.engineerharish.pocketlm.ui.components.openAllFilesAccessSettings(ctx) },
+                    onCopy = { vm.importProjector(u, allowCopy = true) { refresh++ } },
+                    onDismiss = { vm.dismissCopyOffer() },
+                )
+            }
             NeoCard(Modifier.fillMaxWidth()) {
                 key(refresh) {
                     if (model.canSeeImages) {

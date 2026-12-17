@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.3.0
+- Models and image files are no longer copied: when Android blocks using a file in place, the app asks you to either turn on the optional All files access (file is then used where it sits) or copy it. Nothing is copied unless you choose that.
 - Fix: removing one model no longer breaks another that shares the same image file; a model whose file can't be reached now frees the previously loaded model.
 - Import .gguf files in place: the model stays where you keep it and uses no extra space. If Android does not allow that for a file, it is copied as before. Image (mmproj) files can stay in place too. Removing such a model never deletes your original files.
 - Cancel button while a model is loading. Downloads from Hugging Face are checked against the published SHA-256 and deleted if damaged. Importing checks free space first. Reset settings keeps your characters, added skills and scores. Update check and opt-in crash report in About. Long-press a chat to export it as text.

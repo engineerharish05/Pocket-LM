@@ -71,7 +71,7 @@ class ModelRepository(private val context: Context) {
     }
 
     /** Adds an image projector file the user picked for [model]. It stays where it is when Android allows that; otherwise it is copied. */
-    suspend fun importProjector(model: LocalModel, uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun importProjector(model: LocalModel, uri: Uri, allowCopy: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val copy = File(dir, MMPROJ_PREFIX + model.fileName)
             val link = File(dir, MMPROJ_PREFIX + model.fileName + LINK_SUFFIX)
@@ -83,7 +83,8 @@ class ModelRepository(private val context: Context) {
             if (linkTry.isSuccess) {
                 copy.delete()
             } else {
-                problems.tryEmit("Android wouldn't let Pocket LM use that image file where it is, so it was copied into the app instead. Reason: ${why(linkTry.exceptionOrNull())}")
+                if (!allowCopy) throw NeedsCopyChoice(why(linkTry.exceptionOrNull()))
+                problems.tryEmit("Copied into the app (it uses extra space).")
                 val size = sizeOf(uri)
                 if (size > 0) require(dir.usableSpace > size + (50L shl 20)) { "Not enough free space for this file." }
                 context.contentResolver.openInputStream(uri)?.use { inp -> copy.outputStream().use { out -> inp.copyTo(out, 1 shl 20) } }
@@ -204,7 +205,7 @@ class ModelRepository(private val context: Context) {
      * Adds a model the person picked. It is kept where it is (no copy, no extra space) when Android lets the app
      * read it again later. If not, it is copied into the app.
      */
-    suspend fun importModel(uri: Uri): Result<LocalModel> = withContext(Dispatchers.IO) {
+    suspend fun importModel(uri: Uri, allowCopy: Boolean = false): Result<LocalModel> = withContext(Dispatchers.IO) {
         runCatching {
             val name = displayName(uri) ?: "imported-${System.currentTimeMillis()}.gguf"
             require(name.endsWith(".gguf", ignoreCase = true)) { "Please pick a .gguf file." }
@@ -220,7 +221,8 @@ class ModelRepository(private val context: Context) {
                 refresh()
                 return@runCatching linked
             }
-            problems.tryEmit("Android wouldn't let Pocket LM use that file where it is, so it was copied into the app instead. Reason: ${why(tried.exceptionOrNull())}")
+            if (!allowCopy) throw NeedsCopyChoice(why(tried.exceptionOrNull()))
+            problems.tryEmit("Copied into the app (it uses extra space).")
             copyIn(uri, name)
         }.onFailure {
             dir.listFiles { f -> f.name.endsWith(".importing") }?.forEach { it.delete() }
@@ -229,16 +231,52 @@ class ModelRepository(private val context: Context) {
 
     /** Remembers the file's place instead of copying it. Throws if the file can't be reopened later. */
     private fun linkInPlace(uri: Uri, name: String): LocalModel {
-        File(dir, name).delete()  // a copy of the same name is replaced by the link
         val linkFile = File(dir, name + LINK_SUFFIX)
         writeLink(uri, linkFile)
+        File(dir, name).delete()  // a copy of the same name is replaced by the link
         return LocalModel(linkFile)
+    }
+
+    /** True when the person has turned on Android's "All files access" for Pocket LM. */
+    fun hasAllFilesAccess(): Boolean =
+        android.os.Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()
+
+    /** The real path of a picked file (for example /storage/emulated/0/Download/x.gguf), or null if it can't be worked out. */
+    private fun realPathOf(uri: Uri): String? {
+        val cr = context.contentResolver
+        runCatching {
+            if (android.provider.DocumentsContract.isDocumentUri(context, uri)) {
+                val id = android.provider.DocumentsContract.getDocumentId(uri)
+                if (uri.authority == "com.android.externalstorage.documents") {
+                    val (vol, rel) = id.split(":", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+                    val base = if (vol.equals("primary", true)) "/storage/emulated/0" else "/storage/$vol"
+                    return File(base, rel).path
+                }
+                if (id.startsWith("raw:")) return id.removePrefix("raw:")
+            }
+        }
+        return runCatching {
+            cr.query(uri, arrayOf("_data"), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull()?.takeIf { it.startsWith("/") }
+    }
+
+    /** Links a file by its real location. Needs All files access. Throws if that isn't possible. */
+    private fun writeLinkByPath(uri: Uri, linkFile: File) {
+        val path = realPathOf(uri) ?: error("couldn't work out where the file is")
+        val f = File(path)
+        check(f.isFile && f.canRead()) { "Android still blocks reading it" }
+        val magic = f.inputStream().use { i -> ByteArray(4).also { i.read(it) }.toString(Charsets.US_ASCII) }
+        check(magic == "GGUF") { "that location doesn't hold the picked file" }
+        linkFile.writeText(org.json.JSONObject().put("path", f.path).put("size", f.length()).toString())
     }
 
     private fun why(e: Throwable?): String = (e?.message ?: e?.javaClass?.simpleName ?: "unknown").take(160)
 
     /** Takes a lasting permission for [uri], checks the engine will be able to open it, and writes the link file. */
     private fun writeLink(uri: Uri, linkFile: File) {
+        if (hasAllFilesAccess()) {
+            if (runCatching { writeLinkByPath(uri, linkFile) }.isSuccess) return
+        }
         val cr = context.contentResolver
         try { cr.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         catch (e: Exception) { throw IllegalStateException("the file app didn't allow a lasting permission (${e.javaClass.simpleName})", e) }
@@ -335,3 +373,6 @@ class ModelRepository(private val context: Context) {
         const val PART_SUFFIX = ".download"
     }
 }
+
+/** Thrown when a file can't be used where it is. The person then chooses: allow All files access, or copy it. */
+class NeedsCopyChoice(val reason: String) : Exception("Can't use this file where it is: $reason")

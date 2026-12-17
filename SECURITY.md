@@ -14,7 +14,7 @@ Please do not post exploit details in a public issue.
 - **https only.** Cleartext traffic is switched off for the whole app, only Android's own trusted certificates are accepted, and downloads and web requests refuse anything that is not https.
 - **Size limits.** Web replies are capped so a huge page cannot crash the app.
 - **Safe file names.** Names of imported files are cleaned so a file can never be written outside the models folder.
-- **Small footprint.** One permission (Internet), no storage, microphone, camera, contacts or location permission. Files and photos come only from Android's pickers.
+- **Small footprint.** One permission in use by default (Internet). An optional "All files access" is declared but stays off until you turn it on in Android settings; it only lets Pocket LM use a model file you picked where it sits, instead of copying it. No microphone, camera, contacts or location permission.
 - **No data leaves by backup.** App backup is switched off.
 - **Phone actions** (timer, call, maps) only open your phone's own apps, and only after you tap the confirm button.
 

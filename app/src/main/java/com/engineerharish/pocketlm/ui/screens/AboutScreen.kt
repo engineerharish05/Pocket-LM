@@ -58,7 +58,7 @@ fun AboutScreen(onBack: () -> Unit, onHelp: () -> Unit, onShowWelcome: () -> Uni
                 Text(
                     "Internet: yes. Only to download models and for web features you switch on. Offline only in Settings turns it off.\n\n" +
                     "Microphone: the app has no microphone permission. When you tap the mic, your phone's own voice typing screen opens. That screen listens, not this app.\n\n" +
-                    "Files and storage: the app has no storage permission, so it cannot look through your phone. When you import a model or choose a photo, Android's picker opens and the app gets only the one item you pick.\n\n" +
+                    "Files and storage: by default the app cannot look through your phone. When you import a model or choose a photo, Android's picker opens and the app gets only the one item you pick. If you want a model used where it sits, with no copy, you can turn on \"All files access\" for Pocket LM in Android settings. It is off until you do, the app still only opens files you pick, and you can turn it off any time.\n\n" +
                     "Camera, contacts, location: never used.\n\n" +
                     "This is why Android never shows a permission pop-up for Pocket LM.",
                     style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp),
@@ -154,7 +154,7 @@ fun AboutScreen(onBack: () -> Unit, onHelp: () -> Unit, onShowWelcome: () -> Uni
                     "• Chat history is saved only in the app's private storage on this phone. Turn it off with Save chat history in Settings, or delete chats any time from Chat history.\n" +
                     "• No analytics, ads, tracking or automatic crash reports.\n" +
                     "• The app uses the internet only when you ask it to: downloading models, searching Hugging Face, and the optional web search, Wikipedia and skill-from-link features. Those requests go to those sites, which see your IP address and the text you searched. Turn on Offline only in Settings to block all of it.\n" +
-                    "• Permissions: internet only. Files and photos are chosen by you through Android's pickers. Voice typing, calls, timers and maps open your phone's own apps.\n" +
+                    "• Permissions: internet only, plus an optional \"All files access\" that you turn on yourself to avoid copying models. Files and photos are chosen by you through Android's pickers. Voice typing, calls, timers and maps open your phone's own apps.\n" +
                     "• Deleting a model, or uninstalling the app, removes the data from your phone.\n" +
                     "• Bug reports are sent only if you submit them yourself on GitHub.",
                     style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp),
