@@ -159,6 +159,7 @@ fun ModelsScreen(onOpenModel: (String) -> Unit, onSearch: (String) -> Unit, vm: 
                     }
                     CatalogCard(
                         cm, fitFor(cm.totalBytes, vm.ramBytes), state,
+                        progress = combinedDownload(downloads, cm.fileName, MMPROJ_PREFIX + cm.fileName),
                         onDownload = { vm.download(cm) },
                         onCancel = if (busy) ({ vm.cancelDownloadsFor(cm.fileName) }) else null,
                     )
@@ -208,7 +209,7 @@ private fun DownloadCard(d: DownloadInfo, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun CatalogCard(cm: CatalogModel, fit: Fit, state: String?, onDownload: () -> Unit, onCancel: (() -> Unit)? = null) {
+private fun CatalogCard(cm: CatalogModel, fit: Fit, state: String?, onDownload: () -> Unit, onCancel: (() -> Unit)? = null, progress: DownloadInfo? = null) {
     NeoCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(cm.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -216,6 +217,7 @@ private fun CatalogCard(cm: CatalogModel, fit: Fit, state: String?, onDownload: 
         }
         Text("${cm.maker} · ${formatBytes(cm.totalBytes)}${if (cm.isVision) " · sees images" else ""}", style = MaterialTheme.typography.labelSmall, color = Neo.InkSoft)
         Text(cm.blurb, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 6.dp))
+        if (progress != null) InlineDownloadProgress(progress)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             NeoButton(
                 state ?: "Download",
@@ -227,4 +229,30 @@ private fun CatalogCard(cm: CatalogModel, fit: Fit, state: String?, onDownload: 
             if (onCancel != null) NeoButton("Cancel", onClick = onCancel, color = Neo.Red, small = true)
         }
     }
+}
+
+/** One progress figure for a model and its image file together (null when none is downloading). */
+internal fun combinedDownload(downloads: List<DownloadInfo>, vararg names: String): DownloadInfo? {
+    val parts = downloads.filter { it.fileName in names && !it.failed }
+    if (parts.isEmpty()) return null
+    return DownloadInfo(
+        id = parts.first().id,
+        fileName = parts.first().fileName,
+        downloadedBytes = parts.sumOf { it.downloadedBytes },
+        totalBytes = if (parts.all { it.totalBytes > 0 }) parts.sumOf { it.totalBytes } else 0L,
+        failed = false,
+        checking = parts.any { it.checking },
+    )
+}
+
+/** Percentage, pixel bar and "X of Y" for a download that is running, shown right on the model's card. */
+@Composable
+internal fun InlineDownloadProgress(d: DownloadInfo) {
+    NeoPixelProgressLabeled(if (d.checking) "Checking file" else "Downloading", d.progress, Modifier.padding(bottom = 4.dp), waiting = d.totalBytes <= 0 && !d.checking)
+    Text(
+        if (d.checking) "Making sure the file is not damaged…" else if (d.totalBytes > 0) "${formatBytes(d.downloadedBytes)} of ${formatBytes(d.totalBytes)}" else "Waiting to start…",
+        style = MaterialTheme.typography.bodyMedium,
+        color = Neo.InkSoft,
+        modifier = Modifier.padding(bottom = 6.dp),
+    )
 }

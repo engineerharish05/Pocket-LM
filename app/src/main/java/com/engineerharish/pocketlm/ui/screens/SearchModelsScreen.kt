@@ -98,6 +98,7 @@ fun SearchModelsScreen(initialQuery: String, onBack: () -> Unit, vm: ModelsViewM
                             NeoBadge(fit.label, fit.color())
                         }
                         Text(formatBytes(f.sizeBytes), style = MaterialTheme.typography.labelSmall, color = Neo.InkSoft)
+                        combinedDownload(downloads, f.name)?.let { InlineDownloadProgress(it) }
                         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             NeoButton(
                                 state ?: "Download",

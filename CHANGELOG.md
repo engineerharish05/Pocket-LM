@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.3.0
+- Downloads now show the percentage, a pixel bar and "X of Y" right on the model's card in Get more and in search results, not only in the Downloading list.
 - Web search tries Google first and falls back to DuckDuckGo when Google blocks the app.
 - Fixes: only one reply can run at a time across Chat, Prompt Lab and Benchmark (Stop can no longer hit the wrong one); a second message can't slip in while a phone command is checked; clearer message when a model is too big for the phone's memory; privacy texts and Help match the optional All files access.
 - Removed the small logo box from the chat header (the menu button and model picker remain).
