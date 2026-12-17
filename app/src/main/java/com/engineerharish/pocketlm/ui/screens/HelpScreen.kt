@@ -28,7 +28,7 @@ private val FAQ = listOf(
     "How do I send a picture?" to
         "Load a model that shows Sees images, such as SmolVLM. Tap the picture button next to the message box and choose a photo. The app only sees the photo you choose.",
     "How do I add my own model?" to
-        "In Models, tap Import .gguf file and choose the file. The file (and a vision model's image file) stays where it is, so it uses no extra space (if Android does not allow that for a file, it is copied instead). You can also search Hugging Face from the search bar at the top of Models.",
+        "In Models, tap Import .gguf file and choose the file. The file (and a vision model's image file) stays where it is, so it uses no extra space (if Android does not allow that for a file, the app asks you to turn on the optional All files access, or to copy it). You can also search Hugging Face from the search bar at the top of Models.",
     "How do I start a new chat?" to
         "Open the menu with the button at the top left, then tap New chat.",
     "Where are my old chats?" to

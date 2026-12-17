@@ -185,10 +185,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         persist()
         _draft.value = ""
         _pendingImage.value = null
+        _generating.value = true  // busy right away, before the phone-action check below
         viewModelScope.launch {
             val action = if ("phone" in c.settings.skills.first() && image == null) com.engineerharish.pocketlm.data.PhoneActions.detect(text) else null
             if (action != null) {
                 _messages.update { it + UiMessage(nextId++, Role.Assistant, "I can do that. Tap the button to confirm; your phone may ask once more.", action = action) }
+                _generating.value = false
             } else {
                 generate()
             }
@@ -242,10 +244,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private fun generate() {
         // Marked busy right away, so a second message can't start while the model is still loading.
         _generating.value = true
+        if (!c.engine.tryBegin()) {
+            _generating.value = false
+            _notices.tryEmit("Another reply is still running (Prompt Lab or Benchmark). Stop it there first.")
+            return
+        }
         job = viewModelScope.launch {
             try {
                 runGeneration()
             } finally {
+                c.engine.end()
                 _generating.value = false
             }
         }
@@ -598,10 +606,11 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
 
     fun runLab(instruction: String, text: String, temperature: Float, maxTokens: Int) {
         if (running.value || text.isBlank()) return
+        if (!c.engine.tryBegin()) { notice.tryEmit("A chat reply is still running. Wait for it or stop it first."); return }
         running.value = true
         job = viewModelScope.launch {
             val ready = ensure()
-            if (ready == null) { running.value = false; return@launch }
+            if (ready == null) { running.value = false; c.engine.end(); return@launch }
             output.value = ""
             val sb = StringBuilder()
             val params = ready.model.let { c.settings.modelSettings(it.fileName).first() }.sampling().copy(temperature = temperature, maxTokens = maxTokens)
@@ -613,7 +622,7 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
                         else -> {}
                     }
                 }
-            } finally { running.value = false }
+            } finally { running.value = false; c.engine.end() }
         }
     }
 
@@ -621,10 +630,11 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
 
     fun runBenchmark() {
         if (running.value) return
+        if (!c.engine.tryBegin()) { notice.tryEmit("A chat reply is still running. Wait for it or stop it first."); return }
         running.value = true
         job = viewModelScope.launch {
             val ready = ensure()
-            if (ready == null) { running.value = false; return@launch }
+            if (ready == null) { running.value = false; c.engine.end(); return@launch }
             var tps = 0.0
             try {
                 val params = com.engineerharish.pocketlm.engine.SamplingParams(0f, 0.9f, 40, 1.0f, 96)
@@ -632,7 +642,7 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
                     if (ev is GenEvent.Done) tps = ev.tokensPerSecond
                     if (ev is GenEvent.Error) notice.tryEmit(ev.message)
                 }
-            } finally { running.value = false }
+            } finally { running.value = false; c.engine.end() }
             if (tps > 0) c.settings.addBench(com.engineerharish.pocketlm.data.BenchRun(ready.model.displayName, tps, System.currentTimeMillis()))
         }
     }

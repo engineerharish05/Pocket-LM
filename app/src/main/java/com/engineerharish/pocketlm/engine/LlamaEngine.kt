@@ -75,6 +75,11 @@ class LlamaEngine {
         stopRequested = true
     }
 
+    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** Only one reply can run at a time (Chat, Prompt Lab or Benchmark). Returns false if another one is running. */
+    fun tryBegin(): Boolean = busy.compareAndSet(false, true)
+    fun end() { busy.set(false) }
+
     fun generate(turns: List<ChatTurn>, params: SamplingParams): Flow<GenEvent> = channelFlow {
         withContext(dispatcher) {
             if (handle == 0L) {

@@ -6,7 +6,7 @@ Not linked from the README. Kept in a dot-folder so it stays out of the way.
 Android app that runs open-source GGUF models offline (text and image chat). Kotlin, Compose, llama.cpp. Neubrutalist UI: cream page (#F4E8CC), no white, 3dp ink borders, hard shadows. Package `com.engineerharish.pocketlm`.
 
 ## Rules from the owner (must stay true)
-- Privacy first: only the INTERNET permission; files via Android pickers; the user decides what is on.
+- Privacy first: INTERNET permission by default; optional All files access (off until the user turns it on) only to avoid copying models; files via Android pickers; the user decides what is on.
 - No extras the owner did not ask for. No donate button (his coffee link stays outside the app).
 - General-purpose home screen and characters (teacher, etc.), never VLSI-specific.
 - Do not commit secrets. Release key lives only in GitHub secrets (RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD).

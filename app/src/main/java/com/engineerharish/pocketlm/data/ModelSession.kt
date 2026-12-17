@@ -37,6 +37,20 @@ class ModelSession(
     private var heldFd: ParcelFileDescriptor? = null
     private var heldMmprojFd: ParcelFileDescriptor? = null
 
+    /** A plainer reason when the model is clearly bigger than the phone's memory. */
+    private fun failureMessage(model: LocalModel): String {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val info = android.app.ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
+        val gb = 1024.0 * 1024 * 1024
+        val total = info.totalMem
+        val size = model.sizeBytes
+        return if (total > 0 && size > total * 0.55) {
+            String.format(java.util.Locale.US, "This model is %.1f GB and this phone has about %.1f GB of memory, so it is too big to run. Pick a smaller model (or a smaller quantized version).", size / gb, total / gb)
+        } else {
+            "Couldn't open this model. Try the Short memory length, close other apps, or check that it is a valid GGUF file."
+        }
+    }
+
     private val unreachable = "Pocket LM can't read this file any more. If you moved or deleted it, or turned off All files access, fix that or remove this model here and add it again."
 
     /** Stops a model that is still loading. */
@@ -128,10 +142,7 @@ class ModelSession(
         _state.value = if (ok) {
             LoadState.Ready(model, ms.contextLength, ms.threads, engine.hasVision, loraKey, model.mmproj?.absolutePath)
         } else {
-            LoadState.Failed(
-                model.displayName,
-                "Couldn't open this model. It may be too big for this phone's memory, or not a valid GGUF file.",
-            )
+            LoadState.Failed(model.displayName, failureMessage(model))
         }
         if (ok) settings.set(SettingsRepository.Keys.LAST_MODEL, model.fileName)
         ok

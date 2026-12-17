@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.3.0
+- Fixes: only one reply can run at a time across Chat, Prompt Lab and Benchmark (Stop can no longer hit the wrong one); a second message can't slip in while a phone command is checked; clearer message when a model is too big for the phone's memory; privacy texts and Help match the optional All files access.
 - Removed the small logo box from the chat header (the menu button and model picker remain).
 - Models and image files are no longer copied: when Android blocks using a file in place, the app asks you to either turn on the optional All files access (file is then used where it sits) or copy it. Nothing is copied unless you choose that.
 - Fix: removing one model no longer breaks another that shares the same image file; a model whose file can't be reached now frees the previously loaded model.
