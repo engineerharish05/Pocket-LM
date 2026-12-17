@@ -86,7 +86,7 @@ jobs:
       # Puts the newest APK on the repo's Releases page so you can install it from your phone.
       - name: Publish test build
         if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: latest-build
           name: Latest test build
@@ -98,7 +98,7 @@ jobs:
       # A version tag (for example v0.3.0) makes a normal release with the APK and the changelog.
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: Pocket LM ${{ github.ref_name }}
           generate_release_notes: true
