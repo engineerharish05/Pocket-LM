@@ -8,8 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
-import com.engineerharish.pocketlm.R
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
@@ -279,12 +277,6 @@ private fun ChatHeader(
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = Neo.Ink, modifier = Modifier.size(30.dp))
-        }
-        Box(
-            Modifier.size(54.dp).neo(color = Neo.Card, radius = 16.dp, shadow = 3.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(painterResource(R.drawable.ic_logo), contentDescription = "Pocket LM", modifier = Modifier.size(36.dp))
         }
         Box(Modifier.weight(1f)) {
         Row(
