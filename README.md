@@ -2,6 +2,11 @@
 
 # Pocket LM
 
+[![Build](https://github.com/engineerharish05/Pocket-LM/actions/workflows/build.yml/badge.svg)](https://github.com/engineerharish05/Pocket-LM/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/engineerharish05/Pocket-LM?include_prereleases)](https://github.com/engineerharish05/Pocket-LM/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Android 9+](https://img.shields.io/badge/Android-9%2B-3DDC84)
+
 Run open-source AI models on your Android phone, fully offline, with a simple neubrutalist UI (cream, thick borders, hard shadows).
 
 Chat with text or pictures, keep your own characters, and download models straight from Hugging Face. Chatting runs on the phone itself: nothing you type leaves it, unless you switch on a web skill (web search, Wikipedia or a skill from a link).
@@ -24,7 +29,7 @@ New builds install over old ones and keep your downloaded models. Every push to 
 |---|---|
 | **Chat** | Side menu navigation, animated thinking dots, pixel progress bar with percentage while a model loads or downloads, streamed replies, stop, retry, edit, copy, read aloud, voice typing, model switcher in the header, thinking models show their thoughts in a fold-out chip |
 | **Image chat** | Attach a photo and ask about it with vision models (SmolVLM, or any model plus its mmproj file) |
-| **Models** | Thirteen starter models with "Runs well / Might be slow / Too big" labels, Hugging Face GGUF search, import any `.gguf` file in place (no copy, no extra space), background downloads, delete |
+| **Models** | Thirteen starter models with "Runs well / Might be slow / Too big" labels, Hugging Face GGUF search, import any `.gguf` file (used where it sits, with no copy, when you allow the optional All files access), background downloads, delete |
 | **Model setup** | Memory length, personality, creativity, reply length, thinking on/off, temperature, Top-P, Top-K, repeat penalty, max tokens, CPU threads, reset |
 | **Fine-tune** | Add LoRA adapters (`.gguf`) per model and set each one's strength |
 | **Characters** | Create assistant or roleplay personas, seven general-purpose ones in the store (Teacher, Friendly Chat, Writing Helper and more), first message on new chats |
@@ -42,13 +47,24 @@ New builds install over old ones and keep your downloaded models. Every push to 
 | Gemma 3 1B | 806 MB | Friendly all-rounder |
 | Llama 3.2 1B | 808 MB | Everyday chat and summaries |
 | Qwen 3 1.7B | 1.1 GB | Thinks before answering |
+| Qwen 2.5 1.5B | 1.1 GB | Clear step up from 0.5B |
+| Qwen 2.5 Coder 1.5B | 1.1 GB | Writes and explains code |
+| Qwen 2.5 3B | 2.1 GB | Strong all-rounder |
+| Llama 3.2 3B | 2.0 GB | Better everyday chat |
+| Phi 3.5 mini | 2.4 GB | Reasoning and study |
+| Qwen 3 4B | 2.5 GB | Best quality, thinks first |
 | SmolVLM 500M | 545 MB | Sees images, tiny |
 | SmolVLM2 2.2B | 1.7 GB | Sees images, better answers |
+| Gemma 3 4B | 3.4 GB | Good writing, sees images |
 
-## Not done yet
+Any other `.gguf` model from Hugging Face can be searched for or imported.
 
-- GPU acceleration (Vulkan). The "Use GPU" switch is greyed out.
+## Roadmap
+
+- GPU acceleration (the "Use GPU" switch is greyed out for now).
 - Exporting chats for training.
+
+Ideas and bug reports are welcome in [Issues](https://github.com/engineerharish05/Pocket-LM/issues).
 
 ## Project layout
 
@@ -59,8 +75,8 @@ app/src/main/java/com/engineerharish/pocketlm/
   data/                      model files, downloads, settings, characters, skills, Hugging Face client
   ui/                        navigation and side menu, view models, theme, neubrutalist components
   ui/screens/                Chat, History, Models, Model setup, Tools, Characters, Settings, Help, About
-app/src/test/                unit tests for the pure logic (phone actions, calculator)
-docs/                        ARCHITECTURE.md and PRIVACY.md
+app/src/test/                unit tests for the pure logic (phone actions, skills, update check)
+docs/                        ARCHITECTURE.md, PRIVACY.md and the logo
 .github/workflows/build.yml  runs the tests, builds the APK and publishes it to Releases
 CHANGELOG.md                 what changed in each version
 CONTRIBUTING.md              how to build, test and send a change

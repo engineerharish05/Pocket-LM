@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.3.0
+- Repo: issue templates, Dependabot, CODEOWNERS, release-notes config, .editorconfig, .gitattributes, README badges and a full model table.
 - Seven more models in Get more: Qwen 2.5 1.5B and 3B, Qwen 3 4B, Llama 3.2 3B, Phi 3.5 mini, Qwen 2.5 Coder 1.5B, and Gemma 3 4B (sees images).
 - Downloads now show the percentage, a pixel bar and "X of Y" right on the model's card in Get more and in search results, not only in the Downloading list.
 - Web search tries Google first and falls back to DuckDuckGo when Google blocks the app.

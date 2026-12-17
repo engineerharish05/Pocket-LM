@@ -1,0 +1,32 @@
+name: Bug report
+description: Something in Pocket LM isn't working
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown in About.
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Android version
+      placeholder: "Example: Pixel 7, Android 14"
+  - type: input
+    id: model
+    attributes:
+      label: Model you were using (if any)
+      placeholder: "Example: Qwen 2.5 1.5B Q4_K_M"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message or screenshot
+      description: Paste any error text. Please don't include private chats.
