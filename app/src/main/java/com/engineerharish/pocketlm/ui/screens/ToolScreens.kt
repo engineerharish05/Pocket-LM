@@ -64,10 +64,7 @@ fun AudioScribeScreen(onBack: () -> Unit, onSendToChat: () -> Unit, vm: LabViewM
     var lang by remember { mutableIntStateOf(0) }
     val langs = listOf("en-IN" to "English", "ta-IN" to "Tamil", "hi-IN" to "Hindi")
 
-    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val heard = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!heard.isNullOrBlank()) text = (text + " " + heard).trim()
-    }
+    val voice = com.engineerharish.pocketlm.ui.components.rememberVoiceInput { heard -> text = (text + " " + heard).trim() }
     LaunchedEffect(Unit) { vm.notice.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
 
     Column(Modifier.fillMaxSize()) {
@@ -82,16 +79,8 @@ fun AudioScribeScreen(onBack: () -> Unit, onSendToChat: () -> Unit, vm: LabViewM
                     ) { Text(name, style = MaterialTheme.typography.bodyMedium) }
                 }
             }
-            NeoButton("Record", onClick = {
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, langs[lang].first)
-                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                try { speech.launch(intent) } catch (e: ActivityNotFoundException) {
-                    Toast.makeText(context, "Voice typing isn't available on this phone.", Toast.LENGTH_LONG).show()
-                }
-            }, modifier = Modifier.fillMaxWidth())
-            Text("Uses your phone's own speech recogniser. For fully offline use, download the language in your phone's voice typing settings.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
+            NeoButton(if (voice.listening) "Listening… tap to stop" else "Record", onClick = { voice.start(langs[lang].first) }, modifier = Modifier.fillMaxWidth())
+            Text("Uses your phone's own speech recogniser. If your phone has none, Pocket LM asks for the microphone, only when you tap Record. For fully offline use, download the language in your phone's voice typing settings.", style = MaterialTheme.typography.bodyMedium, color = Neo.InkSoft)
             SectionLabel("Transcript")
             NeoTextField(text, { text = it }, "Your words appear here. You can edit them.", Modifier.fillMaxWidth(), minLines = 5, maxLines = 12)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

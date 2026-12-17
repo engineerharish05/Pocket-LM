@@ -137,10 +137,7 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
         if (lastVisible < 0 || lastVisible >= messages.lastIndex - 1) listState.scrollToItem(messages.lastIndex, 100_000)
     }
 
-    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!heard.isNullOrBlank()) vm.setDraft((vm.draft.value + " " + heard).trim())
-    }
+    val voice = com.engineerharish.pocketlm.ui.components.rememberVoiceInput { heard -> vm.setDraft((vm.draft.value + " " + heard).trim()) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.attachImage(uri)
@@ -216,17 +213,7 @@ fun ChatScreen(onOpenModels: () -> Unit, vm: ChatViewModel = viewModel()) {
             generating = generating,
             onSend = vm::send,
             onStop = vm::stop,
-            onMic = {
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message")
-                try {
-                    speech.launch(intent)
-                } catch (e: ActivityNotFoundException) {
-                    Toast.makeText(context, "Voice typing isn't available on this phone.", Toast.LENGTH_LONG).show()
-                }
-            },
+            onMic = { voice.start() },
             onImage = {
                 if (vm.canUseImages()) {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
