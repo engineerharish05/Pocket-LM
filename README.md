@@ -24,7 +24,7 @@ New builds install over old ones and keep your downloaded models. Every push to 
 |---|---|
 | **Chat** | Side menu navigation, animated thinking dots, pixel progress bar with percentage while a model loads or downloads, streamed replies, stop, retry, edit, copy, read aloud, voice typing, model switcher in the header, thinking models show their thoughts in a fold-out chip |
 | **Image chat** | Attach a photo and ask about it with vision models (SmolVLM, or any model plus its mmproj file) |
-| **Models** | Six starter models with "Runs well / Might be slow / Too big" labels, Hugging Face GGUF search, import any `.gguf` file in place (no copy, no extra space), background downloads, delete |
+| **Models** | Thirteen starter models with "Runs well / Might be slow / Too big" labels, Hugging Face GGUF search, import any `.gguf` file in place (no copy, no extra space), background downloads, delete |
 | **Model setup** | Memory length, personality, creativity, reply length, thinking on/off, temperature, Top-P, Top-K, repeat penalty, max tokens, CPU threads, reset |
 | **Fine-tune** | Add LoRA adapters (`.gguf`) per model and set each one's strength |
 | **Characters** | Create assistant or roleplay personas, seven general-purpose ones in the store (Teacher, Friendly Chat, Writing Helper and more), first message on new chats |
